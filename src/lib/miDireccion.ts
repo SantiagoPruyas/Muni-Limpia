@@ -64,13 +64,20 @@ export function servicioDeZona(zona: Zona): ZoneLocation {
 }
 
 /** La franja del vecino como un servicio de la app: así Inicio, avisos y descargas la usan igual que cualquier zona. */
-export const servicioDeDireccion = ({ texto, lat, lng, zona, franja }: MiDireccion): ZoneLocation => ({
-  ...servicioDeZona(zona),
-  subtitle: texto,
-  address: texto,
-  start: franja.desde,
-  end: franja.hasta,
-  timeWindow: `aprox. ${franja.desde} – ${franja.hasta}`,
-  description: `Recolección domiciliaria de residuos comunes en ${texto} (${zona.nombre.toLowerCase()}).`,
-  coordinates: { lat, lng },
-});
+export function servicioDeDireccion({ texto, lat, lng, zona, franja }: MiDireccion): ZoneLocation {
+  // El turno noche sale los días de `zona.dias`; si el camión llega a esta cuadra después de medianoche,
+  // ese paso cae al día siguiente (el del viernes a la noche pasa el sábado 00:05).
+  const pasadaMedianoche = zona.turno === 'nocturno' && Number(franja.desde.slice(0, 2)) < 12;
+  return {
+    ...servicioDeZona(zona),
+    days: pasadaMedianoche ? zona.dias.map((d) => (d + 1) % 7) : zona.dias,
+    frequency: pasadaMedianoche ? `${textoDias(zona)} a la noche, pasada la medianoche` : textoDias(zona),
+    subtitle: texto,
+    address: texto,
+    start: franja.desde,
+    end: franja.hasta,
+    timeWindow: `aprox. ${franja.desde} – ${franja.hasta}`,
+    description: `Recolección domiciliaria de residuos comunes en ${texto} (${zona.nombre.toLowerCase()}).`,
+    coordinates: { lat, lng },
+  };
+}

@@ -55,8 +55,16 @@ export const MiDireccionModal: React.FC<MiDireccionModalProps> = ({ actual, onSa
   const elegir = async (d: DireccionEncontrada, close: () => void, via: 'ubicando' | 'ubicando-direccion') => {
     setOcupado(via);
     setMensaje(null);
-    const resuelta = await resolverDireccion(d);
-    setOcupado(null);
+    let resuelta;
+    try {
+      resuelta = await resolverDireccion(d);
+    } catch {
+      // Los tramos se cargan recién acá: sin red no hay horario que calcular.
+      setMensaje('No pudimos calcular tu horario. Revisá tu conexión y probá de nuevo.');
+      return;
+    } finally {
+      setOcupado(null);
+    }
     if (!resuelta) {
       setMensaje(FUERA_DE_ZONA);
       return;

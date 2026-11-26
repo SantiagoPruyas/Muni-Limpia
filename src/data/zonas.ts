@@ -59,9 +59,19 @@ function enAnillo(lat: number, lng: number, anillo: [number, number][]) {
   return dentro;
 }
 
-/** Zona que cubre el punto, o undefined si cae fuera de la recolección domiciliaria. */
-export const zonaDe = (lat: number, lng: number) =>
-  ZONAS.find((z) => z.poligonos.some((a) => enAnillo(lat, lng, a)));
+/**
+ * Zona que cubre el punto, o undefined si cae fuera de la recolección domiciliaria.
+ * Los polígonos del KMZ se pisan en algunos bordes: ahí gana la zona en la que el punto está más adentro.
+ */
+export function zonaDe(lat: number, lng: number) {
+  const candidatas = ZONAS.filter((z) => z.poligonos.some((a) => enAnillo(lat, lng, a)));
+  if (candidatas.length < 2) return candidatas[0];
+  const profundidad = (z: Zona) =>
+    Math.min(
+      ...z.poligonos.flatMap((a) => a.map((p, i) => distSegmento([lat, lng], a[i === 0 ? a.length - 1 : i - 1], p)))
+    );
+  return candidatas.reduce((a, b) => (profundidad(b) > profundidad(a) ? b : a));
+}
 
 /** Franja de toda la zona: desde que el camión llega hasta que termina el recorrido. */
 export function franjaZona(zona: Zona): Franja {

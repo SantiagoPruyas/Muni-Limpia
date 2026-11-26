@@ -104,6 +104,9 @@ export function nextService(zone: ZoneLocation, now: Date = new Date()): Service
   return { state: 'proximo', startsInMin: Infinity, label: 'Sin servicio programado', ...greenPoint(false) };
 }
 
+/** Hasta cuánto después de terminada la franja se habla de "la franja que terminó". */
+const RECLAMO_RECIENTE_MIN = 12 * 60;
+
 /**
  * «No pasó el camión»: ¿ya tenía que haber pasado por la cuadra del vecino?
  * Mientras la franja está en curso el reclamo espera: la franja es aproximada y el camión puede estar en camino.
@@ -113,15 +116,21 @@ export function contextoRecoleccion(zone: ZoneLocation, now = new Date()): { esp
   if (service.state === 'en-curso') {
     return { esperar: true, texto: `Ahora es la franja de tu cuadra (${zone.timeWindow}): el camión puede estar en camino. Si cuando termine no pasó, enviá el reclamo.` };
   }
+  // Franja que terminó hace poco, aunque haya empezado ayer (las nocturnas cruzan la medianoche).
+  const clock = cityClock(now);
+  const nowMin = clock.hours * 60 + clock.minutes;
+  const start = toMinutes(zone.start);
+  const end = toMinutes(zone.end);
+  const duration = end > start ? end - start : end + MIN_PER_DAY - start;
+  const terminada = [0, 1].some((daysBack) => {
+    const endedAt = start - daysBack * MIN_PER_DAY + duration;
+    return zone.days.includes((clock.day - daysBack + 7) % 7) && nowMin >= endedAt && nowMin - endedAt < RECLAMO_RECIENTE_MIN;
+  });
+  if (terminada) {
+    return { esperar: false, texto: `La franja de tu cuadra terminó a las ${zone.end}. Si el camión no pasó, contanos.` };
+  }
   if (service.state === 'hoy') {
     return { esperar: false, texto: `Hoy el camión pasa ${zone.timeWindow}. Si el reclamo es por hoy, esperá a que termine la franja.` };
   }
-  const clock = cityClock(now);
-  const terminoHoy = zone.days.includes(clock.day) && toMinutes(zone.end) > toMinutes(zone.start) && clock.hours * 60 + clock.minutes >= toMinutes(zone.end);
-  return {
-    esperar: false,
-    texto: terminoHoy
-      ? `La franja de hoy terminó a las ${zone.end}. Si el camión no pasó por tu cuadra, contanos.`
-      : `Hoy no hay recolección en tu zona. La próxima: ${service.label.toLowerCase()}.`,
-  };
+  return { esperar: false, texto: `Hoy no hay recolección en tu zona. La próxima: ${service.label.toLowerCase()}.` };
 }

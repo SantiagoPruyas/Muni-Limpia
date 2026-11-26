@@ -140,9 +140,19 @@ export default function App() {
   // Dirección del vecino: se guarda en el teléfono y al abrir se vuelve a ubicar en su zona.
   const [miDireccion, setMiDireccion] = useState<MiDireccion | null>(null);
   const [showMiDireccion, setShowMiDireccion] = useState(false);
+  // Cada cambio de dirección (guardar, restablecer) suma uno: así la dirección guardada que se resuelve
+  // al abrir no pisa una que el vecino cargó mientras tanto.
+  const direccionVersion = useRef(0);
   useEffect(() => {
     const guardada = cargarDireccion();
-    if (guardada) resolverDireccion(guardada).then(setMiDireccion);
+    if (!guardada) return;
+    const version = direccionVersion.current;
+    resolverDireccion(guardada)
+      .then((resuelta) => {
+        if (direccionVersion.current === version) setMiDireccion(resuelta);
+      })
+      // Sin red para cargar los tramos: queda pedirle la dirección de nuevo.
+      .catch(() => {});
   }, []);
   const miServicio = useMemo(() => (miDireccion ? servicioDeDireccion(miDireccion) : null), [miDireccion]);
   // La zona del vecino se muestra con la franja de su cuadra (y su pin en su casa), no con la de toda la zona.
@@ -152,6 +162,7 @@ export default function App() {
   );
 
   const handleSaveMiDireccion = (direccion: MiDireccion) => {
+    direccionVersion.current += 1;
     setMiDireccion(direccion);
     guardarDireccion(direccion);
     setProfile((prev) => ({ ...prev, address: direccion.texto }));
@@ -216,13 +227,15 @@ export default function App() {
   const avisados = useRef(new Set<string>());
   useEffect(() => {
     if (!profile.notificationsEnabled) return;
-    const hoy = cityClock();
     for (const id of activeReminders) {
       const zone = id === miServicio?.id ? miServicio : CORRIENTES_ZONES.find((z) => z.id === id);
       if (!zone) continue;
       const service = nextService(zone);
-      const clave = `${id}:${hoy.year}-${hoy.month + 1}-${hoy.date}`;
-      if (service.state !== 'hoy' || service.startsInMin > profile.reminderMinutes || avisados.current.has(clave)) continue;
+      if (service.state === 'en-curso' || service.startsInMin > profile.reminderMinutes) continue;
+      // La fecha es la del paso (no la de ahora): una franja de las 00:05 se avisa a las 23:35 del día anterior.
+      const dia = cityClock(new Date(Date.now() + service.startsInMin * 60_000));
+      const clave = `${id}:${dia.year}-${dia.month + 1}-${dia.date}`;
+      if (avisados.current.has(clave)) continue;
       avisados.current.add(clave);
       const title = 'Sacá la bolsa';
       const message = `El camión pasa ${zone.timeWindow} por ${zone.address === zone.name ? `la ${zone.name.toLowerCase()}` : zone.address}.`;
@@ -305,7 +318,9 @@ export default function App() {
   // Tocar una notificación la marca como leída y, si tiene zona, la abre en el mapa.
   const handleOpenNotification = (notification: NotificationItem) => {
     setNotifications((prev) => prev.map((n) => (n.id === notification.id ? { ...n, read: true } : n)));
-    const zone = CORRIENTES_ZONES.find((z) => z.id === notification.zoneId);
+    // El aviso de la cuadra del vecino abre su franja, no la de toda la zona.
+    const zone =
+      notification.zoneId === miServicio?.id ? miServicio : CORRIENTES_ZONES.find((z) => z.id === notification.zoneId);
     if (zone) {
       selectZone(zone);
       requestMapSheet();
@@ -323,6 +338,7 @@ export default function App() {
     setFilters(DEFAULT_FILTERS);
     setSelectedZone(CORRIENTES_ZONES[0]);
     setProfile(INITIAL_PROFILE);
+    direccionVersion.current += 1;
     setMiDireccion(null);
     borrarDireccion();
     reportSeq.current = initialReportSeq;

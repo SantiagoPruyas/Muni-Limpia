@@ -136,6 +136,9 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
   };
 
   const contexto = category === 'falta_recoleccion' && miServicio ? contextoRecoleccion(miServicio) : null;
+  // Durante la franja el reclamo espera, salvo que sea por otro día: la franja es aproximada.
+  const [porOtroDia, setPorOtroDia] = useState(false);
+  const esperar = !!contexto?.esperar && !porOtroDia;
 
   const elegirCategoria = (id: IncidentReport['category']) => {
     setCategory(id);
@@ -181,7 +184,7 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting || contexto?.esperar) return;
+    if (isSubmitting || esperar) return;
     const nextErrors = {
       title: title.trim() ? undefined : 'Escribí un título para tu reclamo.',
       address: address.trim() ? undefined : 'Indicá la dirección o una referencia.',
@@ -416,12 +419,23 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
               id="report-franja-contexto"
               role="status"
               className={`rounded-card p-4 text-sm flex items-start gap-3 ${
-                contexto?.esperar ? 'bg-warning/10 border border-warning/40 text-ink' : 'bg-brand-soft border border-brand-500/40 text-ink'
+                esperar ? 'bg-warning/10 border border-warning/40 text-ink' : 'bg-brand-soft border border-brand-500/40 text-ink'
               }`}
             >
               <Clock className="w-5 h-5 shrink-0 text-brand-600" aria-hidden />
               {contexto ? (
-                <span>{contexto.texto}</span>
+                <span className="flex flex-col items-start gap-2">
+                  <span>{contexto.texto}</span>
+                  {esperar && (
+                    <button
+                      type="button"
+                      onClick={() => setPorOtroDia(true)}
+                      className="font-semibold text-brand-600 underline"
+                    >
+                      Es por otro día: enviar igual
+                    </button>
+                  )}
+                </span>
               ) : (
                 <span>
                   Para saber si el camión ya tenía que pasar,{' '}
@@ -606,7 +620,7 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
 
           <button
             type="submit"
-            aria-disabled={isSubmitting || !!contexto?.esperar}
+            aria-disabled={isSubmitting || esperar}
             className="w-full h-12 rounded-control bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-elev-1 transition-colors aria-disabled:opacity-70 aria-disabled:cursor-wait"
           >
             {isSubmitting ? (
