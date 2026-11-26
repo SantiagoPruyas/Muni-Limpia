@@ -19,26 +19,31 @@ import { BottomNav } from './components/BottomNav';
 import { resetMapHint } from './lib/mapHint';
 import { HomeScreen } from './components/HomeScreen';
 import { SchedulesScreen } from './components/SchedulesScreen';
+import { GuiaScreen } from './components/GuiaScreen';
 import { ReportScreen } from './components/ReportScreen';
 import { RouteDetailsModal } from './components/RouteDetailsModal';
 import { NotificationsModal } from './components/NotificationsModal';
 import { ProfileModal } from './components/ProfileModal';
 import { FilterModal } from './components/FilterModal';
 import { ShareModal } from './components/ShareModal';
+import { MiDireccionModal } from './components/MiDireccionModal';
+import { MiDireccion, resolverDireccion } from './data/zonas';
+import { cargarDireccion, guardarDireccion, borrarDireccion, servicioDeDireccion } from './lib/miDireccion';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { DesktopPanel } from './components/DesktopPanel';
-import { downloadReceipt, downloadSchedule } from './services/downloadService';
+import { downloadReceipt, downloadSchedule, downloadCalendar } from './services/downloadService';
+import { cityClock, nextService } from './data/schedule';
+import { cargarAvisos, guardarAvisos, borrarAvisos, pedirPermisoAvisos, avisoDelSistema } from './lib/avisos';
 import { APP_COLUMN, MAP_SCREEN_HEIGHT } from './lib/layout';
 
 // Leaflet (≈43 kB gzip más su CSS) se carga recién al abrir el mapa: la app arranca en Inicio.
 const MapScreen = lazy(() => import('./components/MapScreen').then((mod) => ({ default: mod.MapScreen })));
 
-const DEFAULT_FILTERS: ZoneFilters = { category: 'todos', neighborhood: 'todos', shift: 'todos' };
+const DEFAULT_FILTERS: ZoneFilters = { category: 'todos', shift: 'todos' };
 const matchesFilters = (z: ZoneLocation, f: ZoneFilters) =>
   (f.category === 'todos' || z.category === f.category) &&
-  (f.neighborhood === 'todos' || z.neighborhood === f.neighborhood) &&
   (f.shift === 'todos' || z.shift === f.shift);
-const INITIAL_REMINDERS = ['junin-1200'];
+const INITIAL_REMINDERS: string[] = [];
 // Perfil demo ficticio (D5)
 const INITIAL_PROFILE: UserProfile = {
   name: 'Vecina/o Demo',
@@ -46,6 +51,7 @@ const INITIAL_PROFILE: UserProfile = {
   neighborhood: 'Barrio Centro',
   address: 'Calle Junín 1200, Corrientes',
   notificationsEnabled: true,
+  reminderMinutes: 30,
   soundEnabled: true,
 };
 const MAX_TOASTS = 2;
@@ -56,7 +62,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('inicio');
 
   // Las pantallas calculan nextService con la hora actual: un re-render periódico hace avanzar "Pasa en…".
-  const [, setClockTick] = useState(0);
+  const [clockTick, setClockTick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setClockTick((t) => t + 1), CLOCK_TICK_MS);
     return () => clearInterval(id);
@@ -64,9 +70,24 @@ export default function App() {
 
   // Inicio abre Reportar en el historial; al salir de la pestaña vuelve al formulario.
   const [reportView, setReportView] = useState<'nuevo' | 'historial'>('nuevo');
+  // La guía abre Reportar con la categoría elegida; al salir de la pestaña se olvida.
+  const [reportCategory, setReportCategory] = useState<IncidentReport['category'] | undefined>(undefined);
   useEffect(() => {
-    if (activeTab !== 'reportar') setReportView('nuevo');
+    if (activeTab !== 'reportar') {
+      setReportView('nuevo');
+      setReportCategory(undefined);
+    }
   }, [activeTab]);
+
+  // Inicio abre la guía con el buscador enfocado; la nav la abre normal.
+  const [guiaSearchFocus, setGuiaSearchFocus] = useState(false);
+  useEffect(() => {
+    if (activeTab !== 'guia') setGuiaSearchFocus(false);
+  }, [activeTab]);
+  const openGreenPoints = () => {
+    setFilters({ ...DEFAULT_FILTERS, category: 'reciclables' });
+    setActiveTab('mapa');
+  };
 
   // Cada pestaña abre arriba (si no, Inicio → historial abre a mitad de la lista).
   // Con llaves: en Chromium reciente scrollTo devuelve una Promise y React la tomaría como cleanup.
@@ -90,8 +111,10 @@ export default function App() {
   const setCategory = (category: FilterCategory) => setFilters((prev) => ({ ...prev, category }));
   const clearFilters = () => setFilters(DEFAULT_FILTERS);
 
-  const [selectedZone, setSelectedZone] = useState<ZoneLocation>(CORRIENTES_ZONES[0]); // Junin 1200
-  const [activeReminders, setActiveReminders] = useState<string[]>(INITIAL_REMINDERS);
+  const [selectedZone, setSelectedZone] = useState<ZoneLocation>(CORRIENTES_ZONES[0]);
+  // Recordatorios y su anticipación quedan guardados en el teléfono.
+  const [avisosGuardados] = useState(cargarAvisos);
+  const [activeReminders, setActiveReminders] = useState<string[]>(avisosGuardados?.zonas ?? INITIAL_REMINDERS);
 
   // Seleccionar una zona que el filtro oculta (voz, notificaciones) limpia el filtro.
   // Decide con el filtro vigente, no con el del render que creó el callback (la voz tarda 1,5 s).
@@ -106,7 +129,49 @@ export default function App() {
   const initialReportSeq = Math.max(...INITIAL_REPORTS.map((r) => Number(r.code.split('-')[2])));
   const reportSeq = useRef(initialReportSeq);
 
-  const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
+  const [profile, setProfile] = useState<UserProfile>({
+    ...INITIAL_PROFILE,
+    reminderMinutes: avisosGuardados?.minutos ?? INITIAL_PROFILE.reminderMinutes,
+  });
+  useEffect(() => {
+    guardarAvisos({ zonas: activeReminders, minutos: profile.reminderMinutes });
+  }, [activeReminders, profile.reminderMinutes]);
+
+  // Dirección del vecino: se guarda en el teléfono y al abrir se vuelve a ubicar en su zona.
+  const [miDireccion, setMiDireccion] = useState<MiDireccion | null>(null);
+  const [showMiDireccion, setShowMiDireccion] = useState(false);
+  // Cada cambio de dirección (guardar, restablecer) suma uno: así la dirección guardada que se resuelve
+  // al abrir no pisa una que el vecino cargó mientras tanto.
+  const direccionVersion = useRef(0);
+  useEffect(() => {
+    const guardada = cargarDireccion();
+    if (!guardada) return;
+    const version = direccionVersion.current;
+    resolverDireccion(guardada)
+      .then((resuelta) => {
+        if (direccionVersion.current === version) setMiDireccion(resuelta);
+      })
+      // Sin red para cargar los tramos: queda pedirle la dirección de nuevo.
+      .catch(() => {});
+  }, []);
+  const miServicio = useMemo(() => (miDireccion ? servicioDeDireccion(miDireccion) : null), [miDireccion]);
+  // La zona del vecino se muestra con la franja de su cuadra (y su pin en su casa), no con la de toda la zona.
+  const zonesToShow = useMemo(
+    () => (miServicio ? filteredZones.map((z) => (z.id === miServicio.id ? miServicio : z)) : filteredZones),
+    [filteredZones, miServicio]
+  );
+
+  const handleSaveMiDireccion = (direccion: MiDireccion) => {
+    direccionVersion.current += 1;
+    setMiDireccion(direccion);
+    guardarDireccion(direccion);
+    setProfile((prev) => ({ ...prev, address: direccion.texto }));
+    addToast({
+      type: 'success',
+      title: `Tu zona: ${direccion.zona.nombre}`,
+      message: `El camión pasa aprox. entre las ${direccion.franja.desde} y las ${direccion.franja.hasta}.`,
+    });
+  };
 
   // Modals visibility state
   const [modalRouteZone, setModalRouteZone] = useState<ZoneLocation | null>(null);
@@ -148,13 +213,41 @@ export default function App() {
       });
     } else {
       setActiveReminders((prev) => [...prev, zone.id]);
+      pedirPermisoAvisos();
       addToast({
         type: 'success',
         title: 'Recordatorio activado',
-        message: `Te avisamos 30 minutos antes del horario (${zone.timeWindow}) en ${zone.name}.`,
+        message: `Te avisamos ${profile.reminderMinutes} minutos antes de que pase (${zone.timeWindow}). Para que llegue con la app cerrada, sumalo a tu calendario.`,
       });
     }
   };
+
+  // Recordatorios: con cada tick del reloj se revisa si alguna zona con aviso arranca dentro de la anticipación.
+  // Un aviso por zona y por día; llega a la campana, como toast y, si el vecino dio permiso, como aviso del sistema.
+  const avisados = useRef(new Set<string>());
+  useEffect(() => {
+    if (!profile.notificationsEnabled) return;
+    for (const id of activeReminders) {
+      const zone = id === miServicio?.id ? miServicio : CORRIENTES_ZONES.find((z) => z.id === id);
+      if (!zone) continue;
+      const service = nextService(zone);
+      if (service.state === 'en-curso' || service.startsInMin > profile.reminderMinutes) continue;
+      // La fecha es la del paso (no la de ahora): una franja de las 00:05 se avisa a las 23:35 del día anterior.
+      const dia = cityClock(new Date(Date.now() + service.startsInMin * 60_000));
+      const clave = `${id}:${dia.year}-${dia.month + 1}-${dia.date}`;
+      if (avisados.current.has(clave)) continue;
+      avisados.current.add(clave);
+      const title = 'Sacá la bolsa';
+      // Solo la cuadra del vecino tiene dirección (y puede ser "Mi ubicación"): se habla de su cuadra o de la zona.
+      const message = `El camión pasa ${zone.timeWindow} por ${zone === miServicio ? 'tu cuadra' : `la ${zone.name.toLowerCase()}`}.`;
+      setNotifications((prev) => [
+        { id: `aviso-${clave}`, title, message, time: 'Ahora', read: false, type: 'schedule_change', zoneId: zone.id },
+        ...prev,
+      ]);
+      addToast({ type: 'info', title, message });
+      avisoDelSistema(title, message);
+    }
+  }, [clockTick, activeReminders, miServicio, profile.reminderMinutes, profile.notificationsEnabled]);
 
   // Descargas (D2): el toast "Generando…" se transforma en el resultado cuando sale el archivo.
   const runDownload = (loadingTitle: string, doneTitle: string, download: () => Promise<string>) => {
@@ -170,6 +263,11 @@ export default function App() {
 
   const handleDownloadSchedule = (zone: ZoneLocation) =>
     runDownload('Generando horario…', 'Horario descargado', () => downloadSchedule(zone));
+
+  const handleAddToCalendar = (zone: ZoneLocation) =>
+    runDownload('Preparando el evento…', 'Abrilo para sumarlo a tu calendario', () =>
+      downloadCalendar(zone, profile.reminderMinutes)
+    );
 
   const handleDownloadReceipt = (report: IncidentReport) =>
     runDownload('Generando comprobante…', 'Comprobante descargado', () => downloadReceipt(report));
@@ -221,7 +319,9 @@ export default function App() {
   // Tocar una notificación la marca como leída y, si tiene zona, la abre en el mapa.
   const handleOpenNotification = (notification: NotificationItem) => {
     setNotifications((prev) => prev.map((n) => (n.id === notification.id ? { ...n, read: true } : n)));
-    const zone = CORRIENTES_ZONES.find((z) => z.id === notification.zoneId);
+    // El aviso de la cuadra del vecino abre su franja, no la de toda la zona.
+    const zone =
+      notification.zoneId === miServicio?.id ? miServicio : CORRIENTES_ZONES.find((z) => z.id === notification.zoneId);
     if (zone) {
       selectZone(zone);
       requestMapSheet();
@@ -234,9 +334,14 @@ export default function App() {
     setReports(INITIAL_REPORTS);
     setNotifications(INITIAL_NOTIFICATIONS);
     setActiveReminders(INITIAL_REMINDERS);
+    borrarAvisos();
+    avisados.current.clear();
     setFilters(DEFAULT_FILTERS);
     setSelectedZone(CORRIENTES_ZONES[0]);
     setProfile(INITIAL_PROFILE);
+    direccionVersion.current += 1;
+    setMiDireccion(null);
+    borrarDireccion();
     reportSeq.current = initialReportSeq;
     resetMapHint();
     setActiveTab('inicio');
@@ -267,7 +372,7 @@ export default function App() {
           {activeTab === 'mapa' && (
             <Suspense fallback={<div className={`${MAP_SCREEN_HEIGHT} bg-surface-muted`} />}>
             <MapScreen
-              zones={filteredZones}
+              zones={zonesToShow}
               selectedZone={selectedZone}
               onSelectZone={selectZone}
               activeCategory={filters.category}
@@ -286,13 +391,16 @@ export default function App() {
   
           {activeTab === 'inicio' && (
             <HomeScreen
-              currentZone={selectedZone}
+              currentZone={miServicio}
+              miDireccion={miDireccion}
+              onOpenMiDireccion={() => setShowMiDireccion(true)}
               reports={reports}
               profile={profile}
               onNavigate={(tab) => setActiveTab(tab)}
-              onOpenGreenPoints={() => {
-                setFilters({ ...DEFAULT_FILTERS, category: 'reciclables' });
-                setActiveTab('mapa');
+              onOpenGreenPoints={openGreenPoints}
+              onOpenGuia={(buscar) => {
+                setGuiaSearchFocus(buscar);
+                setActiveTab('guia');
               }}
               onOpenReportHistory={() => {
                 setReportView('historial');
@@ -300,13 +408,14 @@ export default function App() {
               }}
               onToggleReminder={handleToggleReminder}
               onExportSchedule={handleDownloadSchedule}
-              isReminderActive={activeReminders.includes(selectedZone.id)}
+              onAddToCalendar={handleAddToCalendar}
+              isReminderActive={!!miServicio && activeReminders.includes(miServicio.id)}
             />
           )}
   
           {activeTab === 'horarios' && (
             <SchedulesScreen
-              zones={filteredZones}
+              zones={zonesToShow}
               activeCategory={filters.category}
               onSelectCategory={setCategory}
               onClearFilters={clearFilters}
@@ -321,9 +430,26 @@ export default function App() {
               onExportSchedule={handleDownloadSchedule}
               onShare={(zone) => setShareZone(zone)}
               activeReminders={activeReminders}
+              miDireccion={miDireccion}
+              miServicio={miServicio}
+              onOpenMiDireccion={() => setShowMiDireccion(true)}
+              onAddToCalendar={handleAddToCalendar}
             />
           )}
   
+          {activeTab === 'guia' && (
+            <GuiaScreen
+              miServicio={miServicio}
+              onOpenMiDireccion={() => setShowMiDireccion(true)}
+              onOpenGreenPoints={openGreenPoints}
+              onReport={(category) => {
+                setReportCategory(category);
+                setActiveTab('reportar');
+              }}
+              autoFocusSearch={guiaSearchFocus}
+            />
+          )}
+
           {activeTab === 'reportar' && (
             <ReportScreen
               reports={reports}
@@ -331,6 +457,9 @@ export default function App() {
               onExportReport={handleDownloadReceipt}
               profile={profile}
               initialView={reportView}
+              initialCategory={reportCategory}
+              miServicio={miServicio}
+              onOpenMiDireccion={() => setShowMiDireccion(true)}
             />
           )}
         </m.div>
@@ -382,6 +511,14 @@ export default function App() {
           onClose={() => setShowFilterModal(false)}
           onApplyFilters={setFilters}
           countResults={(f) => CORRIENTES_ZONES.filter((z) => matchesFilters(z, f)).length}
+        />
+      )}
+
+      {showMiDireccion && (
+        <MiDireccionModal
+          actual={miDireccion}
+          onSave={handleSaveMiDireccion}
+          onClose={() => setShowMiDireccion(false)}
         />
       )}
 

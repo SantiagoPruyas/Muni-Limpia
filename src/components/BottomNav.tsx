@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Map, Clock, AlertTriangle } from 'lucide-react';
+import { Home, Map, Clock, BookOpen, AlertTriangle } from 'lucide-react';
 import { NavTab } from '../types';
 import { APP_COLUMN } from '../lib/layout';
 
@@ -14,6 +14,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; Icon: typeof Home }> = [
   { id: 'inicio', label: 'Inicio', Icon: Home },
   { id: 'mapa', label: 'Mapa', Icon: Map },
   { id: 'horarios', label: 'Horarios', Icon: Clock },
+  { id: 'guia', label: 'Guía', Icon: BookOpen },
   { id: 'reportar', label: 'Reportar', Icon: AlertTriangle },
 ];
 

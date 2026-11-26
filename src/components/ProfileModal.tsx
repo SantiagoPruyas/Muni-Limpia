@@ -4,6 +4,7 @@ import { CORRIENTES_NEIGHBORHOODS } from '../data/corrientesData';
 import { UserProfile } from '../types';
 import { Modal } from './Modal';
 import { BrandLogo } from './BrandLogo';
+import { ANTICIPACIONES } from '../lib/avisos';
 
 interface ProfileModalProps {
   profile: UserProfile;
@@ -145,10 +146,35 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ profile, onSaveProfi
               </span>
               <Switch
                 id="profile-notifications"
-                label="Avisos de paso del camión"
+                label="Recordatorios para sacar la bolsa"
                 checked={draft.notificationsEnabled}
                 onChange={(v) => update('notificationsEnabled', v)}
               />
+              {draft.notificationsEnabled && (
+                <div role="radiogroup" aria-labelledby="profile-anticipacion-label" className="flex items-center justify-between gap-3 py-2">
+                  <span id="profile-anticipacion-label" className="text-sm text-ink-body">
+                    Avisarme antes
+                  </span>
+                  <div className="flex gap-1">
+                    {ANTICIPACIONES.map((min) => (
+                      <button
+                        key={min}
+                        type="button"
+                        role="radio"
+                        aria-checked={draft.reminderMinutes === min}
+                        onClick={() => update('reminderMinutes', min)}
+                        className={`h-10 px-3 rounded-control text-sm font-semibold tabular-nums transition-colors ${
+                          draft.reminderMinutes === min
+                            ? 'bg-brand-600 text-white'
+                            : 'bg-surface-card border border-line text-ink-body hover:border-brand-500'
+                        }`}
+                      >
+                        {min === 60 ? '1 h' : `${min} min`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <Switch
                 id="profile-sound"
                 label="Sonido y vibración"

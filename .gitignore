@@ -6,7 +6,10 @@ coverage/
 *.log
 .env*
 !.env.example
-data/
+/data/
 docs/
 scripts/smartmove-*.mjs
 __pycache__/
+
+# Hora de paso medida con GPS (SmartMovePro): extra opcional, no se publica
+src/data/pasos-gps.json

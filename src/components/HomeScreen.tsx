@@ -8,6 +8,9 @@ import {
   ChevronRight,
   Megaphone,
   CalendarDays,
+  Navigation,
+  Search,
+  CalendarPlus,
   type LucideIcon,
 } from 'lucide-react';
 import { ZoneLocation, IncidentReport, UserProfile, NavTab } from '../types';
@@ -15,9 +18,15 @@ import { nextService } from '../data/schedule';
 import { categoryMeta } from '../lib/categoryMeta';
 import { reportStatusBadge } from '../lib/reportStatusMeta';
 import { BrandLogo } from './BrandLogo';
+import { MiDireccion } from '../data/zonas';
 
 interface HomeScreenProps {
-  currentZone: ZoneLocation;
+  /** Servicio de la dirección del vecino; null hasta que la carga. */
+  currentZone: ZoneLocation | null;
+  miDireccion: MiDireccion | null;
+  onOpenMiDireccion: () => void;
+  /** Abre la guía de residuos; con `buscar`, con el buscador «¿Dónde va esto?» enfocado. */
+  onOpenGuia: (buscar: boolean) => void;
   reports: IncidentReport[];
   profile: UserProfile;
   onNavigate: (tab: NavTab) => void;
@@ -25,6 +34,7 @@ interface HomeScreenProps {
   onOpenReportHistory: () => void;
   onToggleReminder: (zone: ZoneLocation) => void;
   onExportSchedule: (zone: ZoneLocation) => void;
+  onAddToCalendar: (zone: ZoneLocation) => void;
   isReminderActive: boolean;
 }
 
@@ -39,6 +49,9 @@ interface Shortcut {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   currentZone,
+  miDireccion,
+  onOpenMiDireccion,
+  onOpenGuia,
   reports,
   profile,
   onNavigate,
@@ -46,25 +59,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenReportHistory,
   onToggleReminder,
   onExportSchedule,
+  onAddToCalendar,
   isReminderActive,
 }) => {
   const activeReports = reports.filter((r) => r.status !== 'resuelto');
   const firstName = profile.name.split(' ')[0] || 'vecina/o';
 
   // Estado, etiqueta y valor de la pastilla salen de nextService (zone.status es estático).
-  const service = nextService(currentZone);
-  const isGreenPoint = currentZone.type === 'Punto Verde';
-  const isLive = service.state === 'en-curso';
-  const statusText = isGreenPoint ? (isLive ? 'Abierto' : 'Cerrado') : isLive ? 'En camino' : 'Programado';
-  const pillOverline = isGreenPoint
-    ? isLive ? `Hasta las ${service.closesAt}` : 'Próxima apertura'
-    : isLive ? 'Ahora' : service.state === 'hoy' ? 'Hoy' : 'Próxima';
+  const service = currentZone && nextService(currentZone);
+  const isLive = service?.state === 'en-curso';
+  const statusText = isLive ? 'En su franja' : 'Programado';
+  const pillOverline = isLive ? 'Ahora' : service?.state === 'hoy' ? 'Hoy' : 'Próxima';
+  // De dónde sale la franja: el vecino tiene que saber cuánto confiar en ella.
+  const fuenteFranja = {
+    gps: 'Según el paso real del camión en las últimas semanas.',
+    recorrido: 'Aproximado según el recorrido de tu zona.',
+    zona: 'Horario de toda la zona: no ubicamos tu cuadra en el recorrido.',
+  };
 
   const greenPoints = categoryMeta['puntos-verdes'];
   const shortcuts: Shortcut[] = [
-    { id: 'mapa', title: 'Mapa en vivo', desc: 'Ubicá camiones, zonas y Puntos Verdes', Icon: MapPin, color: 'var(--color-brand-600)', onClick: () => onNavigate('mapa') },
+    { id: 'mapa', title: 'Mapa', desc: 'Zonas de recolección y Puntos Verdes', Icon: MapPin, color: 'var(--color-brand-600)', onClick: () => onNavigate('mapa') },
     { id: 'reportar', title: 'Reportar reclamo', desc: 'Microbasurales, ramas o contenedores', Icon: Megaphone, color: 'var(--color-brand-600)', onClick: () => onNavigate('reportar') },
-    { id: 'horarios', title: 'Horarios', desc: 'Turnos de mañana, tarde y noche', Icon: CalendarDays, color: 'var(--color-brand-600)', onClick: () => onNavigate('horarios') },
+    { id: 'horarios', title: 'Horarios', desc: 'Días y franjas de cada zona', Icon: CalendarDays, color: 'var(--color-brand-600)', onClick: () => onNavigate('horarios') },
     { id: 'reciclaje', title: greenPoints.label, desc: 'Plástico, cartón, vidrio, latas y pilas', Icon: greenPoints.Icon, color: `var(--color-${greenPoints.colorToken})`, onClick: onOpenGreenPoints },
   ];
 
@@ -83,13 +100,49 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <h1 className="font-display text-[26px] leading-8 font-extrabold text-ink">Hola, {firstName}</h1>
         <p id="home-profile-address" className="flex items-center gap-1 text-sm text-ink-muted mt-0.5">
           <MapPin className="w-4 h-4 text-brand-600 shrink-0" />
-          <span>
-            {profile.address} · {profile.neighborhood}
-          </span>
+          {miDireccion ? (
+            <>
+              <span className="truncate">{miDireccion.texto}</span>
+              <button
+                onClick={onOpenMiDireccion}
+                className="shrink-0 px-1.5 py-1 -my-1 rounded font-semibold text-brand-600 hover:underline"
+              >
+                Cambiar
+              </button>
+            </>
+          ) : (
+            <button onClick={onOpenMiDireccion} className="font-semibold text-brand-600 hover:underline">
+              Cargá tu dirección
+            </button>
+          )}
         </p>
       </div>
 
-      {/* Hero: próxima recolección */}
+      {/* Hero: sin dirección invita a cargarla; con dirección, la próxima recolección de su cuadra */}
+      {!currentZone || !service || !miDireccion ? (
+        <section
+          id="hero-collection-card"
+          aria-labelledby="hero-title"
+          className="bg-brand-700 text-white rounded-sheet p-5 shadow-elev-2 flex flex-col gap-4"
+        >
+          <div>
+            <h2 id="hero-title" className="font-display text-xl leading-[26px] font-bold">
+              ¿Cuándo pasa el camión por tu casa?
+            </h2>
+            <p className="text-sm text-white/90 mt-1">
+              Cargá tu dirección y te decimos qué días y en qué horario pasa la recolección por tu cuadra.
+            </p>
+          </div>
+          <button
+            id="btn-home-set-address"
+            onClick={onOpenMiDireccion}
+            className="h-12 rounded-control bg-surface-card text-brand-700 text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-brand-soft transition-colors focus-visible:outline-white!"
+          >
+            <Navigation className="w-5 h-5" />
+            Cargar mi dirección
+          </button>
+        </section>
+      ) : (
       <section
         id="hero-collection-card"
         aria-labelledby="hero-title"
@@ -101,10 +154,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {statusText}
           </span>
           <h2 id="hero-title" className="font-display text-xl leading-[26px] font-bold mt-3">
-            {isGreenPoint ? 'Horario de atención' : 'Próxima recolección'}
+            Próxima recolección
           </h2>
           <p className="text-sm text-white/90">
-            {isGreenPoint ? currentZone.name : `${categoryMeta[currentZone.category].label} en ${currentZone.name}`}
+            {categoryMeta[currentZone.category].label} · {currentZone.name}
           </p>
         </div>
 
@@ -115,7 +168,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         <dl className="grid grid-cols-2 gap-2">
           <div className="bg-white/10 rounded-control px-3 py-2">
-            <dt className="text-xs text-white/80">Horario</dt>
+            <dt className="text-xs text-white/80">Pasa por tu cuadra</dt>
             <dd className="text-sm font-semibold tabular-nums">{currentZone.timeWindow}</dd>
           </div>
           <div className="bg-white/10 rounded-control px-3 py-2">
@@ -123,6 +176,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <dd className="text-sm font-semibold">{currentZone.frequency}</dd>
           </div>
         </dl>
+        <p id="hero-franja-fuente" className="text-xs text-white/80 -mt-2">
+          {fuenteFranja[miDireccion.franja.fuente]}
+        </p>
 
         <div className="flex items-center gap-2">
           <button
@@ -133,6 +189,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           >
             {isReminderActive ? <BellRing className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
             {isReminderActive ? 'Aviso activado' : 'Avisame'}
+          </button>
+          <button
+            id="btn-home-calendar"
+            onClick={() => onAddToCalendar(currentZone)}
+            aria-label="Agregar a mi calendario"
+            title="Agregar a mi calendario"
+            className="h-12 w-12 shrink-0 rounded-control bg-brand-soft text-brand-700 inline-flex items-center justify-center hover:bg-surface-card transition-colors focus-visible:outline-white!"
+          >
+            <CalendarPlus className="w-5 h-5" />
           </button>
           <button
             id="btn-home-download-schedule"
@@ -147,6 +212,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </button>
         </div>
       </section>
+      )}
 
       {/* Accesos rápidos */}
       <section aria-labelledby="shortcuts-title">
@@ -217,9 +283,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* Guía de separación */}
       <section aria-labelledby="guide-title" className="flex flex-col gap-3">
-        <h2 id="guide-title" className="font-display text-[17px] leading-6 font-bold text-ink">
-          Cómo separar tus residuos
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 id="guide-title" className="font-display text-[17px] leading-6 font-bold text-ink">
+            Cómo separar tus residuos
+          </h2>
+          <button onClick={() => onOpenGuia(false)} className="text-sm font-semibold text-brand-600 hover:underline px-1 py-2">
+            Ver guía
+          </button>
+        </div>
+        <button
+          id="home-donde-va"
+          onClick={() => onOpenGuia(true)}
+          className="h-12 rounded-control bg-surface-card border border-line hover:border-brand-500 flex items-center gap-2.5 px-3.5 text-left transition-colors"
+        >
+          <Search className="w-5 h-5 text-ink-muted shrink-0" aria-hidden="true" />
+          <span className="text-base text-ink-muted">¿Dónde va esto? Pilas, aceite, ramas…</span>
+        </button>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {guide.map(({ meta, title, desc }) => (
             <div key={title} className="bg-surface-card p-3 rounded-card border border-line flex items-start gap-3">

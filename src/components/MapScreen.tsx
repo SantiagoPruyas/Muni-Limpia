@@ -3,14 +3,12 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   Search,
-  Mic,
   SlidersHorizontal,
   Trash2,
   Recycle,
   Trees,
   MapPin,
   Navigation,
-  Truck,
   X,
   Map as MapIcon,
   Satellite,
@@ -22,7 +20,7 @@ import {
 import { AnimatePresence, m } from 'motion/react';
 import { ZoneLocation, FilterCategory } from '../types';
 import { categoryMeta } from '../lib/categoryMeta';
-import { CORRIENTES_ZONES } from '../data/corrientesData';
+import { ZONAS } from '../data/zonas';
 import { MAP_SCREEN_HEIGHT } from '../lib/layout';
 import { dismissMapHint, isMapHintDismissed } from '../lib/mapHint';
 import { MapZoneSheet } from './MapZoneSheet';
@@ -45,48 +43,9 @@ interface MapScreenProps {
   sheetRequest?: number;
 }
 
-// Coordinates of Corrientes Collection Route (Calle Junín and Casco Histórico)
-const JUNIN_ROUTE_COORDS: [number, number][] = [
-  [-27.4645, -58.8378], // Plaza 25 de Mayo
-  [-27.4658, -58.8365], // 25 de Mayo & Salta
-  [-27.4668, -58.8352], // San Juan & Pellegrini
-  [-27.4678, -58.8340], // Peatonal Junín & San Lorenzo
-  [-27.4682, -58.8328], // Junín & Santa Fe
-  [-27.4698, -58.8341], // Junín 1200 (Mendoza y Córdoba)
-  [-27.4710, -58.8315], // Junín & Catamarca
-  [-27.4725, -58.8290], // Plaza Cabral (Santa Fe e Yrigoyen)
-  [-27.4760, -58.8280], // Av. 3 de Abril & Santa Fe
-];
-const ROUTE_ZONE_ID = 'junin-1200';
 const CITY_CENTER: [number, number] = [-27.4698, -58.8341];
-
-/** Una vuelta completa del camión al recorrido. */
-const TRUCK_LOOP_MS = 30_000;
-/** Fracción del recorrido en la que el camión se desvanece al llegar y aparece al volver a salir. */
-const TRUCK_FADE = 0.03;
-
-// Tramos del recorrido con su largo (equirectangular, alcanza para unas cuadras) y rumbo en
-// pantalla (0° = este, positivo = sentido horario), para avanzar a velocidad constante.
-const ROUTE_SEGMENTS = (() => {
-  const cosLat = Math.cos((CITY_CENTER[0] * Math.PI) / 180);
-  let start = 0;
-  return JUNIN_ROUTE_COORDS.slice(1).map((to, i) => {
-    const from = JUNIN_ROUTE_COORDS[i];
-    const east = (to[1] - from[1]) * cosLat;
-    const north = to[0] - from[0];
-    const length = Math.hypot(east, north);
-    const segment = { from, to, start, length, heading: (Math.atan2(-north, east) * 180) / Math.PI };
-    start += length;
-    return segment;
-  });
-})();
-const ROUTE_LENGTH = ROUTE_SEGMENTS[ROUTE_SEGMENTS.length - 1].start + ROUTE_SEGMENTS[ROUTE_SEGMENTS.length - 1].length;
-
-/** El glifo de lucide mira al este: hacia el oeste se espeja para no quedar cabeza abajo. */
-const truckGlyphTransform = (heading: number) =>
-  Math.abs(heading) <= 90
-    ? `rotate(${heading}deg) scaleX(1)`
-    : `rotate(${heading > 0 ? heading - 180 : heading + 180}deg) scaleX(-1)`;
+/** Zoom inicial: la ciudad entera, para ver todas las zonas. */
+const CITY_ZOOM = 13;
 
 const SELECT_ZOOM = 16;
 /** Desde este zoom todos los pins llevan etiqueta; antes, solo el seleccionado. */
@@ -112,7 +71,6 @@ const PIN_GLYPHS = new Map<LucideIcon, string>([
   [Recycle, '<path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5"/><path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12"/><path d="m14 16-3 3 3 3"/><path d="M8.293 13.596 7.196 9.5 3.1 10.598"/><path d="m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.784 1.784 0 0 1 1.546.888l3.943 6.843"/><path d="m13.378 9.633 4.096 1.098 1.097-4.096"/>'],
   [Trees, '<path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5"/>'],
 ]);
-const TRUCK_GLYPH = '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>';
 const SVG_ATTRS = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"';
 
 // Misma forma para todas las categorías: solo cambian el color y el glifo.
@@ -133,17 +91,6 @@ const pinHtml = (zone: ZoneLocation, selected: boolean, showLabel: boolean) => {
     </div>
   `;
 };
-
-// El halo "en vivo" es la única animación continua; con reduced-motion no se muestra.
-const TRUCK_ICON_HTML = `
-  <div class="relative w-11 h-11 flex items-center justify-center">
-    <span class="absolute inset-1 rounded-full bg-brand-500 animate-halo motion-reduce:hidden"></span>
-    <span class="relative w-9 h-9 rounded-full bg-brand-600 border-2 border-white shadow-elev-2 flex items-center justify-center text-white">
-      <svg class="truck-glyph w-4 h-4 transition-transform duration-300 ease-out" ${SVG_ATTRS}>${TRUCK_GLYPH}</svg>
-    </span>
-    <span class="absolute top-full mt-0.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-brand-600 text-white text-xs font-semibold whitespace-nowrap shadow-elev-1">Móvil 14 · en vivo</span>
-  </div>
-`;
 
 const CATEGORY_PILLS: Array<{ id: string; category: FilterCategory }> = [
   { id: 'filter-todos', category: 'todos' },
@@ -173,8 +120,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   sheetRequest = 0,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [isListening, setIsListening] = useState(false);
-  const [showLiveTruck, setShowLiveTruck] = useState(true);
   const [mapLayerType, setMapLayerType] = useState<'streets' | 'satellite'>('streets');
   const [showSearchSuggestions, setShowSearchSuggestions] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
@@ -185,14 +130,13 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   const [isSheetOpen, setIsSheetOpen] = useState(sheetRequest > 0);
   // Un pin activado con teclado se recrea al seleccionarse: el foco pasa a la hoja.
   const focusSheetOnOpen = useRef(false);
-  const voiceTimerRef = useRef<number | undefined>(undefined);
 
   // Map DOM and Leaflet References
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerGroupRef = useRef<L.LayerGroup | null>(null);
-  const routePolylineRef = useRef<L.Polyline | null>(null);
+  const zonePolygonRef = useRef<L.Polygon | null>(null);
   // Para calcular el área visible del mapa entre los controles de arriba y la hoja
   const topOverlayRef = useRef<HTMLDivElement | null>(null);
   const bottomStackRef = useRef<HTMLDivElement | null>(null);
@@ -202,10 +146,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
   // La hoja solo se muestra si la zona seleccionada pasa el filtro actual.
   const showSheet = isSheetOpen && !!selectedZone && zones.some((z) => z.id === selectedZone.id);
   const isReminderActive = selectedZone ? activeReminders.includes(selectedZone.id) : false;
-  // El recorrido es el de Junín: él y el camión que lo sigue se ocultan si el filtro excluye esa zona.
-  const showRoute = zones.some((z) => z.id === ROUTE_ZONE_ID);
-  const isRouteHighlighted = showSheet && selectedZone?.id === ROUTE_ZONE_ID;
-  // Filtros del modal (barrio, turno): la categoría ya se ve en las píldoras.
+  // Filtros del modal (turno): la categoría ya se ve en las píldoras.
   const modalFilterCount = activeFilterCount - (activeCategory === 'todos' ? 0 : 1);
 
   const dismissHint = () => {
@@ -223,19 +164,14 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     }
 
     const map = L.map(mapContainerRef.current, {
-      center: selectedZone ? [selectedZone.coordinates.lat, selectedZone.coordinates.lng] : CITY_CENTER,
-      zoom: 15,
+      // Abierto desde Horarios o una notificación arranca en la zona; si no, en toda la ciudad.
+      center: sheetRequest > 0 && selectedZone ? [selectedZone.coordinates.lat, selectedZone.coordinates.lng] : CITY_CENTER,
+      zoom: sheetRequest > 0 ? 15 : CITY_ZOOM,
       zoomControl: false,
     });
 
     // Layer group for pins
     markersLayerGroupRef.current = L.layerGroup().addTo(map);
-
-    // Recorrido de recolección; su visibilidad y estilo los maneja un effect.
-    routePolylineRef.current = L.polyline(JUNIN_ROUTE_COORDS, {
-      className: 'route-line',
-      lineCap: 'round',
-    });
 
     mapInstanceRef.current = map;
     setIsMapReady(true);
@@ -355,92 +291,20 @@ export const MapScreen: React.FC<MapScreenProps> = ({
     map.flyTo(map.unproject(pinPoint.add([0, offsetY]), zoom), zoom, { duration: 0.6 });
   }, [selectedZone?.id, showSheet]);
 
-  // Polilínea: oculta sin zonas de recolección, resaltada con Junín seleccionada.
+  // Zona de recolección seleccionada: se resalta su área (no el recorrido).
   useEffect(() => {
     const map = mapInstanceRef.current;
-    const line = routePolylineRef.current;
-    if (!map || !line) return;
-    if (!showRoute) {
-      line.remove();
-      return;
-    }
-    line.addTo(map);
-    line.setStyle(
-      isRouteHighlighted
-        ? { weight: 6, opacity: 1, dashArray: undefined }
-        : { weight: 4, opacity: 0.6, dashArray: '8, 8' }
-    );
-  }, [showRoute, isRouteHighlighted, isMapReady]);
-
-  // Camión en vivo: avanza cada frame por la polilínea a velocidad constante. El progreso sale
-  // del reloj, así al volver a la pestaña sigue donde corresponde.
-  useEffect(() => {
-    const map = mapInstanceRef.current;
-    if (!map || !showLiveTruck || !showRoute) return;
-
-    const truckIcon = L.divIcon({
-      className: 'map-truck-pin',
-      html: TRUCK_ICON_HTML,
-      iconSize: [44, 44],
-      iconAnchor: [22, 22],
-    });
-    const marker = L.marker(JUNIN_ROUTE_COORDS[0], { icon: truckIcon, interactive: false, keyboard: false }).addTo(map);
-    const glyph = marker.getElement()?.querySelector<SVGElement>('.truck-glyph');
-
-    // Durante la animación de zoom de Leaflet, mover el marcador lo haría saltar.
-    let zooming = false;
-    const onZoomAnim = () => (zooming = true);
-    const onZoomEnd = () => (zooming = false);
-    map.on('zoomanim', onZoomAnim);
-    map.on('zoomend', onZoomEnd);
-
-    let frame = 0;
-    let segment: (typeof ROUTE_SEGMENTS)[number] | undefined;
-    const tick = () => {
-      frame = requestAnimationFrame(tick);
-      if (zooming) return;
-      const progress = (Date.now() % TRUCK_LOOP_MS) / TRUCK_LOOP_MS;
-      const distance = progress * ROUTE_LENGTH;
-      const current = ROUTE_SEGMENTS.find((s) => distance < s.start + s.length) ?? ROUTE_SEGMENTS[ROUTE_SEGMENTS.length - 1];
-      const t = (distance - current.start) / current.length;
-      marker.setLatLng([
-        current.from[0] + (current.to[0] - current.from[0]) * t,
-        current.from[1] + (current.to[1] - current.from[1]) * t,
-      ]);
-      // Se desvanece al final del recorrido y reaparece al principio, en vez de saltar.
-      marker.setOpacity(Math.min(1, progress / TRUCK_FADE, (1 - progress) / TRUCK_FADE));
-      if (current !== segment) {
-        segment = current;
-        if (glyph) glyph.style.transform = truckGlyphTransform(current.heading);
-      }
-    };
-    tick();
-
-    return () => {
-      cancelAnimationFrame(frame);
-      map.off('zoomanim', onZoomAnim);
-      map.off('zoomend', onZoomEnd);
-      marker.remove();
-    };
-  }, [showLiveTruck, showRoute, isMapReady]);
-
-  // Voice search simulation. Si se sale del mapa antes de que "escuche", no selecciona nada.
-  useEffect(() => () => clearTimeout(voiceTimerRef.current), []);
-
-  const handleVoiceSearch = () => {
-    setIsListening(true);
-    clearTimeout(voiceTimerRef.current);
-    voiceTimerRef.current = window.setTimeout(() => {
-      setIsListening(false);
-      setSearchQuery('Calle Junín 1200, Corrientes');
-      // Busca en todas las zonas: si el filtro la oculta, App lo limpia al seleccionarla.
-      const found = CORRIENTES_ZONES.find((z) => z.id === ROUTE_ZONE_ID);
-      if (found) {
-        onSelectZone(found);
-        setIsSheetOpen(true);
-      }
-    }, 1500);
-  };
+    zonePolygonRef.current?.remove();
+    zonePolygonRef.current = null;
+    const zona = showSheet ? ZONAS.find((z) => z.id === selectedZone?.id) : undefined;
+    if (!map || !zona) return;
+    zonePolygonRef.current = L.polygon(zona.poligonos, {
+      className: 'zone-area',
+      weight: 2,
+      fillOpacity: 0.12,
+      interactive: false,
+    }).addTo(map);
+  }, [selectedZone?.id, showSheet, isMapReady]);
 
   // Center on user GPS
   const handleLocateUser = () => {
@@ -502,8 +366,8 @@ export const MapScreen: React.FC<MapScreenProps> = ({
                 setShowSearchSuggestions(true);
               }}
               onFocus={() => setShowSearchSuggestions(true)}
-              placeholder="Buscar calle o barrio"
-              aria-label="Buscar calle o barrio"
+              placeholder="Buscar zona o Punto Verde"
+              aria-label="Buscar zona o Punto Verde"
               className="bg-transparent border-none outline-none w-full min-w-0 text-base text-ink placeholder:text-ink-muted"
             />
             {searchQuery && (
@@ -518,16 +382,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({
                 <X className="w-4 h-4" />
               </button>
             )}
-            <button
-              id="btn-voice-search"
-              onClick={handleVoiceSearch}
-              aria-label={isListening ? 'Escuchando…' : 'Búsqueda por voz'}
-              className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center transition-colors ${
-                isListening ? 'bg-danger text-white' : 'hover:bg-surface-muted text-ink-body'
-              }`}
-            >
-              <Mic className="w-4 h-4" />
-            </button>
           </div>
 
           <button
@@ -544,7 +398,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
         {showSearchSuggestions && searchQuery.trim().length > 0 && (
           <div className="bg-surface-card rounded-card shadow-elev-3 border border-line p-1.5 flex flex-col gap-1 max-h-52 overflow-y-auto">
             {suggestions.length === 0 && (
-              <p className="px-2.5 py-2 text-sm text-ink-muted">No encontramos esa calle o barrio.</p>
+              <p className="px-2.5 py-2 text-sm text-ink-muted">No encontramos esa zona o Punto Verde.</p>
             )}
             {suggestions.map((z) => (
               <button
@@ -561,7 +415,8 @@ export const MapScreen: React.FC<MapScreenProps> = ({
                 <span className="flex flex-col">
                   <span className="text-sm font-semibold text-ink">{z.name}</span>
                   <span className="text-xs text-ink-muted">
-                    {z.neighborhood} · {z.type === 'Punto Verde' ? z.type : categoryMeta[z.category].label}
+                    {z.neighborhood ? `${z.neighborhood} · ` : ''}
+                    {z.type === 'Punto Verde' ? z.type : `${categoryMeta[z.category].label} · ${z.frequency}`}
                   </span>
                 </span>
               </button>
@@ -604,7 +459,7 @@ export const MapScreen: React.FC<MapScreenProps> = ({
         </div>
       </div>
 
-      {/* Capas y zoom (arriba a la derecha). Con la hoja abierta se ocultan para no chocar con GPS y camión. */}
+      {/* Capas y zoom (arriba a la derecha). Con la hoja abierta se ocultan para no chocar con el botón de ubicación. */}
       {!showSheet && (
         <div className="absolute top-[7.5rem] right-4 z-10 flex flex-col gap-2">
           <div className="bg-surface-card rounded-card shadow-elev-2 border border-line p-1 flex flex-col gap-1">
@@ -673,22 +528,6 @@ export const MapScreen: React.FC<MapScreenProps> = ({
             className={`${floatingButton} bg-surface-card text-brand-600 hover:bg-surface-muted`}
           >
             <Navigation className="w-5 h-5" />
-          </button>
-
-          <button
-            id="btn-live-truck-toggle"
-            onClick={() => setShowLiveTruck(!showLiveTruck)}
-            disabled={!showRoute}
-            aria-label="Camión en vivo"
-            aria-pressed={showLiveTruck}
-            title={!showRoute ? 'Sin recorridos en el filtro actual' : showLiveTruck ? 'Ocultar camión' : 'Ver camión en vivo'}
-            className={`${floatingButton} disabled:opacity-50 disabled:cursor-not-allowed ${
-              showLiveTruck && showRoute
-                ? 'bg-brand-600 text-white border-brand-600 hover:bg-brand-700'
-                : 'bg-surface-card text-ink-muted hover:bg-surface-muted'
-            }`}
-          >
-            <Truck className="w-5 h-5" />
           </button>
         </div>
 

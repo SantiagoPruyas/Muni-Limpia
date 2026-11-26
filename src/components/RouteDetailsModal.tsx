@@ -46,7 +46,7 @@ export const RouteDetailsModal: React.FC<RouteDetailsModalProps> = ({
               </h2>
               <p className="flex items-center gap-1 text-sm text-ink-muted mt-0.5">
                 <MapPin className="w-4 h-4 text-brand-600 shrink-0" aria-hidden="true" />
-                {zone.address === zone.name ? zone.neighborhood : `${zone.address} · ${zone.neighborhood}`}
+                {[zone.address === zone.name ? '' : zone.address, zone.neighborhood].filter(Boolean).join(' · ')}
               </p>
             </div>
 
@@ -82,7 +82,6 @@ export const RouteDetailsModal: React.FC<RouteDetailsModalProps> = ({
                 </div>
                 <div className="flex-1 min-w-0 flex flex-col">
                   <span className="text-sm font-semibold text-ink">{zone.truckNumber}</span>
-                  {zone.truckDriver && <span className="text-sm text-ink-muted">{zone.truckDriver}</span>}
                 </div>
                 {service.state === 'en-curso' && (
                   <span className="shrink-0 px-2.5 py-1 bg-brand-600 text-white font-semibold text-xs rounded-full">

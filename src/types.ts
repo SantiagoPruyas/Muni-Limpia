@@ -1,4 +1,4 @@
-export type NavTab = 'inicio' | 'mapa' | 'horarios' | 'reportar';
+export type NavTab = 'inicio' | 'mapa' | 'horarios' | 'guia' | 'reportar';
 
 export type FilterCategory = 'todos' | 'residuos-comunes' | 'reciclables' | 'poda-escombros' | 'puntos-verdes';
 
@@ -14,7 +14,6 @@ export type ZoneShift = 'Matutino' | 'Vespertino' | 'Nocturno';
 
 export interface ZoneFilters {
   category: FilterCategory;
-  neighborhood: string;
   shift: ZoneShift | 'todos';
 }
 
@@ -36,8 +35,6 @@ export interface ZoneLocation {
   timeWindow: string;
   shift: ZoneShift;
   truckNumber?: string;
-  truckDriver?: string;
-  truckCapacity?: string;
   description: string;
   coordinates: { lat: number; lng: number };
   mapPosition: { x: number; y: number };
@@ -79,5 +76,7 @@ export interface UserProfile {
   neighborhood: string;
   address: string;
   notificationsEnabled: boolean;
+  /** Minutos de anticipación de los recordatorios. */
+  reminderMinutes: number;
   soundEnabled: boolean;
 }
