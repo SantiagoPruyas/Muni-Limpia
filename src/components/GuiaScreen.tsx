@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Search, X, Navigation, ChevronRight, ArrowRight } from 'lucide-react';
 import { IncidentReport, ZoneLocation } from '../types';
 import { DESTINOS, PASOS, RAZONES, RESIDUOS, Residuo } from '../data/guia';
+import { toMinutes } from '../data/schedule';
 
 interface GuiaScreenProps {
   /** Servicio de la cuadra del vecino, para decirle cuándo sacar la bolsa. */
@@ -23,7 +24,7 @@ const coincide = (r: Residuo, q: string) =>
 
 // Media hora antes del inicio de la franja: ni tan temprano que la rompan, ni tan tarde que no llegue.
 const mediaHoraAntes = (hhmm: string) => {
-  const m = (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)) - 30 + 1440) % 1440;
+  const m = (toMinutes(hhmm) - 30 + 1440) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 

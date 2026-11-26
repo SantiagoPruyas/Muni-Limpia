@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { IncidentReport, UserProfile, ZoneLocation } from '../types';
 import { contextoRecoleccion } from '../data/schedule';
+import { esDireccionGenerica } from '../data/zonas';
 import { miUbicacion } from '../services/geocoder';
 import { NEIGHBORHOODS_CORRIENTES } from '../data/corrientesData';
 import { REPORT_CATEGORIES, REPORT_STATUS_STEPS, formatReportDate } from '../data/reports';
@@ -45,8 +46,6 @@ interface ReportScreenProps {
 // bolsas-acumuladas: "Brooklyn NY assorted photos 12 garbage bags near No Dumping sign.jpg" (CC0)
 const DEMO_PHOTOS = ['/demo/microbasural-vereda.jpg', '/demo/contenedor-desbordado.jpg', '/demo/bolsas-acumuladas.jpg'];
 
-// Direcciones "genéricas" de Mi dirección que no sirven como dirección de un reclamo.
-const DIRECCION_GENERICA = /^(Mi ubicación|Punto marcado en el mapa)$/;
 
 const sectionClass = 'bg-surface-card rounded-card border border-line shadow-elev-1 p-4 flex flex-col gap-3';
 const sectionTitleClass = 'font-display text-[17px] leading-6 font-bold text-ink';
@@ -74,7 +73,7 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
   const [title, setTitle] = useState(initialCategory === 'falta_recoleccion' ? 'No pasó el camión' : '');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState(
-    miServicio && !DIRECCION_GENERICA.test(miServicio.address) ? miServicio.address : ''
+    miServicio && !esDireccionGenerica(miServicio.address) ? miServicio.address : ''
   );
   const [neighborhood, setNeighborhood] = useState(profile.neighborhood || 'Barrio Centro');
   const [isLocating, setIsLocating] = useState(false);

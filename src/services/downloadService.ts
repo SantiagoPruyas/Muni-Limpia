@@ -1,5 +1,6 @@
 import { IncidentReport, ZoneLocation } from '../types';
-import { TIME_ZONE, cityClock } from '../data/schedule';
+import { TIME_ZONE, cityClock, toMinutes } from '../data/schedule';
+import { esDireccionGenerica } from '../data/zonas';
 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -156,9 +157,8 @@ export function downloadCalendar(zone: ZoneLocation, minutesBefore: number): Pro
   // Primer día de servicio desde hoy, en fecha de Corrientes.
   const base = Date.UTC(today.year, today.month, today.date);
   const offset = [0, 1, 2, 3, 4, 5, 6].find((k) => zone.days.includes((today.day + k) % 7)) ?? 0;
-  const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-  const start = toMin(zone.start);
-  const end = toMin(zone.end) > start ? toMin(zone.end) : toMin(zone.end) + 24 * 60;
+  const start = toMinutes(zone.start);
+  const end = toMinutes(zone.end) > start ? toMinutes(zone.end) : toMinutes(zone.end) + 24 * 60;
   const local = (minutes: number) => {
     const d = new Date(base + offset * 86_400_000 + minutes * 60_000);
     return `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}00`;
@@ -186,8 +186,7 @@ export function downloadCalendar(zone: ZoneLocation, minutesBefore: number): Pro
     `DTEND;TZID=${TIME_ZONE}:${local(end)}`,
     `RRULE:FREQ=WEEKLY;BYDAY=${zone.days.map((d) => ICS_DAYS[d]).join(',')}`,
     `SUMMARY:${icsText('Pasa el camión recolector')}`,
-    // "Mi ubicación" o un punto del mapa no son una dirección: va el nombre de la zona.
-    `LOCATION:${icsText(/^(Mi ubicación|Punto marcado en el mapa)$/.test(zone.address) ? zone.name : zone.address)}`,
+    `LOCATION:${icsText(esDireccionGenerica(zone.address) ? zone.name : zone.address)}`,
     `DESCRIPTION:${icsText(`${zone.name}. El camión pasa aproximadamente entre las ${zone.start} y las ${zone.end}. Sacá la bolsa bien cerrada y en alto, poco antes de que pase.`)}`,
     'BEGIN:VALARM',
     'ACTION:DISPLAY',

@@ -1,4 +1,5 @@
 import ZONAS_JSON from './zonas.json';
+import { toMinutes } from './schedule';
 
 /** Zonas reales de recolección domiciliaria (KMZ del municipio). Generadas por scripts/build-app-data.py. */
 export type Turno = 'diurno' | 'nocturno';
@@ -41,7 +42,6 @@ const MARGEN = { inicio: 20, fin: 60 };
 const MAX_DIST_TRAMO_M = 150;
 
 const MIN_DIA = 24 * 60;
-const aMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const aHora = (min: number) => {
   const m = ((Math.round(min) % MIN_DIA) + MIN_DIA) % MIN_DIA;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -73,9 +73,34 @@ export function zonaDe(lat: number, lng: number) {
   return candidatas.reduce((a, b) => (profundidad(b) > profundidad(a) ? b : a));
 }
 
+/**
+ * Punto bien adentro de la zona, para su pin: entre los puntos de una malla que caen dentro,
+ * el más lejano al borde. El promedio de los vértices puede caer afuera en zonas cóncavas.
+ */
+export function puntoInterior(zona: Zona): { lat: number; lng: number } {
+  const todos = zona.poligonos.flat();
+  const lats = todos.map((p) => p[0]);
+  const lngs = todos.map((p) => p[1]);
+  const [lat0, lat1, lng0, lng1] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
+  const N = 24;
+  let mejor = { lat: (lat0 + lat1) / 2, lng: (lng0 + lng1) / 2, dist: -1 };
+  for (let i = 1; i < N; i++) {
+    for (let j = 1; j < N; j++) {
+      const lat = lat0 + ((lat1 - lat0) * i) / N;
+      const lng = lng0 + ((lng1 - lng0) * j) / N;
+      if (!zona.poligonos.some((a) => enAnillo(lat, lng, a))) continue;
+      const dist = Math.min(
+        ...zona.poligonos.flatMap((a) => a.map((p, k) => distSegmento([lat, lng], a[k === 0 ? a.length - 1 : k - 1], p)))
+      );
+      if (dist > mejor.dist) mejor = { lat, lng, dist };
+    }
+  }
+  return { lat: mejor.lat, lng: mejor.lng };
+}
+
 /** Franja de toda la zona: desde que el camión llega hasta que termina el recorrido. */
 export function franjaZona(zona: Zona): Franja {
-  const llega = aMin(zona.inicio) + MODELO[zona.turno].llegada;
+  const llega = toMinutes(zona.inicio) + MODELO[zona.turno].llegada;
   return { desde: aHora(llega), hasta: aHora(llega + MODELO[zona.turno].duracion), fuente: 'zona' };
 }
 
@@ -117,9 +142,9 @@ export async function franjaDePaso(zona: Zona, lat: number, lng: number): Promis
   const cargarGps = gpsOpcional['./pasos-gps.json'];
   const gps = cargarGps ? (await cargarGps()).default[zona.id]?.[String(orden)] : undefined;
   if (gps) {
-    const hasta = aMin(gps[1]) < aMin(gps[0]) ? aMin(gps[1]) + MIN_DIA : aMin(gps[1]);
+    const hasta = toMinutes(gps[1]) < toMinutes(gps[0]) ? toMinutes(gps[1]) + MIN_DIA : toMinutes(gps[1]);
     return {
-      desde: aHora(redondear5(aMin(gps[0]), 'abajo')),
+      desde: aHora(redondear5(toMinutes(gps[0]), 'abajo')),
       hasta: aHora(redondear5(hasta, 'arriba')),
       fuente: 'gps',
       calle: descripcion,
@@ -127,7 +152,7 @@ export async function franjaDePaso(zona: Zona, lat: number, lng: number): Promis
   }
 
   const { llegada, duracion } = MODELO[zona.turno];
-  const estimado = aMin(zona.inicio) + llegada + avance * duracion;
+  const estimado = toMinutes(zona.inicio) + llegada + avance * duracion;
   const margen = MARGEN.inicio + (MARGEN.fin - MARGEN.inicio) * avance;
   return {
     desde: aHora(redondear5(estimado - margen, 'abajo')),
@@ -136,6 +161,11 @@ export async function franjaDePaso(zona: Zona, lat: number, lng: number): Promis
     calle: descripcion,
   };
 }
+
+// Textos de "Tu dirección" cuando no hay calle y altura: no sirven como dirección de un reclamo o un evento.
+export const DIRECCION_MI_UBICACION = 'Mi ubicación';
+export const DIRECCION_PUNTO_MAPA = 'Punto marcado en el mapa';
+export const esDireccionGenerica = (texto: string) => texto === DIRECCION_MI_UBICACION || texto === DIRECCION_PUNTO_MAPA;
 
 /** Dirección del vecino resuelta a su zona y su franja de paso. */
 export interface MiDireccion {

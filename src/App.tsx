@@ -238,7 +238,8 @@ export default function App() {
       if (avisados.current.has(clave)) continue;
       avisados.current.add(clave);
       const title = 'Sacá la bolsa';
-      const message = `El camión pasa ${zone.timeWindow} por ${zone.address === zone.name ? `la ${zone.name.toLowerCase()}` : zone.address}.`;
+      // Solo la cuadra del vecino tiene dirección (y puede ser "Mi ubicación"): se habla de su cuadra o de la zona.
+      const message = `El camión pasa ${zone.timeWindow} por ${zone === miServicio ? 'tu cuadra' : `la ${zone.name.toLowerCase()}`}.`;
       setNotifications((prev) => [
         { id: `aviso-${clave}`, title, message, time: 'Ahora', read: false, type: 'schedule_change', zoneId: zone.id },
         ...prev,

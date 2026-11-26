@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useRef, useState } from 'react';
 import { X, MapPin, Search, LocateFixed, Loader2, Map as MapIcon } from 'lucide-react';
 import { Modal } from './Modal';
 import { buscarDireccion, miUbicacion, DireccionEncontrada } from '../services/geocoder';
-import { MiDireccion, resolverDireccion } from '../data/zonas';
+import { MiDireccion, resolverDireccion, DIRECCION_MI_UBICACION, DIRECCION_PUNTO_MAPA } from '../data/zonas';
 
 interface MiDireccionModalProps {
   actual: MiDireccion | null;
@@ -78,7 +78,7 @@ export const MiDireccionModal: React.FC<MiDireccionModalProps> = ({ actual, onSa
     setMensaje(null);
     try {
       const pos = await miUbicacion();
-      await elegir({ texto: 'Mi ubicación', ...pos }, close, 'ubicando');
+      await elegir({ texto: DIRECCION_MI_UBICACION, ...pos }, close, 'ubicando');
     } catch (err) {
       setOcupado(null);
       setMensaje((err as Error).message);
@@ -189,7 +189,7 @@ export const MiDireccionModal: React.FC<MiDireccionModalProps> = ({ actual, onSa
                 <button
                   type="button"
                   disabled={!punto || ocupado !== null}
-                  onClick={() => punto && elegir({ texto: 'Punto marcado en el mapa', ...punto }, close, 'ubicando')}
+                  onClick={() => punto && elegir({ texto: DIRECCION_PUNTO_MAPA, ...punto }, close, 'ubicando')}
                   className="h-12 rounded-control bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold transition-colors"
                 >
                   Usar este punto
