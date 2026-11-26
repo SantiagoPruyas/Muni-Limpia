@@ -36,8 +36,6 @@ export interface ZoneLocation {
   timeWindow: string;
   shift: ZoneShift;
   truckNumber?: string;
-  truckDriver?: string;
-  truckCapacity?: string;
   description: string;
   coordinates: { lat: number; lng: number };
   mapPosition: { x: number; y: number };

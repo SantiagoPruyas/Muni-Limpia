@@ -54,5 +54,6 @@ El diccionario de datos y lo que muestran está en el Drive (`datos/smartmove-da
 
 ## Scripts de datos
 
+- `scripts/build-app-data.py` — genera los datos de zonas de la app (`src/data/zonas.json` y `tramos.json`) a partir del KMZ y `data/routes/`. Si existe el análisis de GPS (`data/smartmove/analisis/`), además escribe `src/data/pasos-gps.json`: es opcional y no se versiona; sin él la app estima la franja de paso con el recorrido. Uso: `python -I scripts/build-app-data.py`.
 - `scripts/build-routes.py` — genera `data/routes/` a partir de los Anexos, el KMZ y las calles de OSM. Requiere Python 3 y `pip install openpyxl`. Uso: `python -I scripts/build-routes.py [--shift nocturno --zone 1]`.
 - Los scripts que descargan de SmartMovePro (`smartmove-puente.mjs` y `smartmove-historico.mjs`) están en el Drive (`scripts/`), no en este repo público. Se copian a `scripts/` para usarlos.

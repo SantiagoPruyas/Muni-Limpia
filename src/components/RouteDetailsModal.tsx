@@ -82,7 +82,6 @@ export const RouteDetailsModal: React.FC<RouteDetailsModalProps> = ({
                 </div>
                 <div className="flex-1 min-w-0 flex flex-col">
                   <span className="text-sm font-semibold text-ink">{zone.truckNumber}</span>
-                  {zone.truckDriver && <span className="text-sm text-ink-muted">{zone.truckDriver}</span>}
                 </div>
                 {service.state === 'en-curso' && (
                   <span className="shrink-0 px-2.5 py-1 bg-brand-600 text-white font-semibold text-xs rounded-full">

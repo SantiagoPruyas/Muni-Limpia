@@ -25,6 +25,9 @@ import { NotificationsModal } from './components/NotificationsModal';
 import { ProfileModal } from './components/ProfileModal';
 import { FilterModal } from './components/FilterModal';
 import { ShareModal } from './components/ShareModal';
+import { MiDireccionModal } from './components/MiDireccionModal';
+import { MiDireccion, resolverDireccion } from './data/zonas';
+import { cargarDireccion, guardarDireccion, borrarDireccion, servicioDeDireccion } from './lib/miDireccion';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { DesktopPanel } from './components/DesktopPanel';
 import { downloadReceipt, downloadSchedule } from './services/downloadService';
@@ -107,6 +110,26 @@ export default function App() {
   const reportSeq = useRef(initialReportSeq);
 
   const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
+
+  // Dirección del vecino: se guarda en el teléfono y al abrir se vuelve a ubicar en su zona.
+  const [miDireccion, setMiDireccion] = useState<MiDireccion | null>(null);
+  const [showMiDireccion, setShowMiDireccion] = useState(false);
+  useEffect(() => {
+    const guardada = cargarDireccion();
+    if (guardada) resolverDireccion(guardada).then(setMiDireccion);
+  }, []);
+  const miServicio = useMemo(() => (miDireccion ? servicioDeDireccion(miDireccion) : null), [miDireccion]);
+
+  const handleSaveMiDireccion = (direccion: MiDireccion) => {
+    setMiDireccion(direccion);
+    guardarDireccion(direccion);
+    setProfile((prev) => ({ ...prev, address: direccion.texto }));
+    addToast({
+      type: 'success',
+      title: `Tu zona: ${direccion.zona.nombre}`,
+      message: `El camión pasa aprox. entre las ${direccion.franja.desde} y las ${direccion.franja.hasta}.`,
+    });
+  };
 
   // Modals visibility state
   const [modalRouteZone, setModalRouteZone] = useState<ZoneLocation | null>(null);
@@ -237,6 +260,8 @@ export default function App() {
     setFilters(DEFAULT_FILTERS);
     setSelectedZone(CORRIENTES_ZONES[0]);
     setProfile(INITIAL_PROFILE);
+    setMiDireccion(null);
+    borrarDireccion();
     reportSeq.current = initialReportSeq;
     resetMapHint();
     setActiveTab('inicio');
@@ -286,7 +311,9 @@ export default function App() {
   
           {activeTab === 'inicio' && (
             <HomeScreen
-              currentZone={selectedZone}
+              currentZone={miServicio}
+              miDireccion={miDireccion}
+              onOpenMiDireccion={() => setShowMiDireccion(true)}
               reports={reports}
               profile={profile}
               onNavigate={(tab) => setActiveTab(tab)}
@@ -300,7 +327,7 @@ export default function App() {
               }}
               onToggleReminder={handleToggleReminder}
               onExportSchedule={handleDownloadSchedule}
-              isReminderActive={activeReminders.includes(selectedZone.id)}
+              isReminderActive={!!miServicio && activeReminders.includes(miServicio.id)}
             />
           )}
   
@@ -382,6 +409,14 @@ export default function App() {
           onClose={() => setShowFilterModal(false)}
           onApplyFilters={setFilters}
           countResults={(f) => CORRIENTES_ZONES.filter((z) => matchesFilters(z, f)).length}
+        />
+      )}
+
+      {showMiDireccion && (
+        <MiDireccionModal
+          actual={miDireccion}
+          onSave={handleSaveMiDireccion}
+          onClose={() => setShowMiDireccion(false)}
         />
       )}
 
