@@ -30,6 +30,8 @@ interface ReportScreenProps {
   profile: UserProfile;
   /** Vista con la que abre la pantalla. */
   initialView?: View;
+  /** La guía abre el formulario con la categoría ya elegida (p. ej. retiro de poda). */
+  initialCategory?: IncidentReport['category'];
 }
 
 // "Tomar foto" usa fotos locales (sin red). Fuente: Wikimedia Commons.
@@ -55,12 +57,13 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
   onExportReport,
   profile,
   initialView = 'nuevo',
+  initialCategory = 'microbasural',
 }) => {
   const [view, setView] = useState<View>(initialView);
   const [submitted, setSubmitted] = useState<IncidentReport | null>(null);
 
   // Form
-  const [category, setCategory] = useState<IncidentReport['category']>('microbasural');
+  const [category, setCategory] = useState<IncidentReport['category']>(initialCategory);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('');

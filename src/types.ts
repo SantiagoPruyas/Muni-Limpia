@@ -1,4 +1,4 @@
-export type NavTab = 'inicio' | 'mapa' | 'horarios' | 'reportar';
+export type NavTab = 'inicio' | 'mapa' | 'horarios' | 'guia' | 'reportar';
 
 export type FilterCategory = 'todos' | 'residuos-comunes' | 'reciclables' | 'poda-escombros' | 'puntos-verdes';
 

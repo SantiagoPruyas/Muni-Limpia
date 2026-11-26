@@ -137,6 +137,6 @@ export function downloadSchedule(zone: ZoneLocation): Promise<string> {
       ['Horario', zone.timeWindow],
       ['Turno', zone.shift],
     ].filter(([, valor]) => valor) as [string, string][])}</table>
-<p class="note">Sacá las bolsas entre 15 y 30 minutos antes del horario, bien cerradas. Llevá los reciclables limpios y secos a un Punto Verde. Para ramas y escombros, pedí el retiro especial a la Línea 147.</p>`
+<p class="note">Sacá la bolsa bien cerrada, en alto y poco antes de que pase el camión (hasta 30 minutos antes de la franja). Llevá los reciclables limpios y secos a un Punto Verde. Ramas, escombros y muebles no van en la bolsa: pedí el retiro especial desde Muni Limpia.</p>`
   );
 }

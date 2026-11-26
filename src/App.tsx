@@ -19,6 +19,7 @@ import { BottomNav } from './components/BottomNav';
 import { resetMapHint } from './lib/mapHint';
 import { HomeScreen } from './components/HomeScreen';
 import { SchedulesScreen } from './components/SchedulesScreen';
+import { GuiaScreen } from './components/GuiaScreen';
 import { ReportScreen } from './components/ReportScreen';
 import { RouteDetailsModal } from './components/RouteDetailsModal';
 import { NotificationsModal } from './components/NotificationsModal';
@@ -66,9 +67,24 @@ export default function App() {
 
   // Inicio abre Reportar en el historial; al salir de la pestaña vuelve al formulario.
   const [reportView, setReportView] = useState<'nuevo' | 'historial'>('nuevo');
+  // La guía abre Reportar con la categoría elegida; al salir de la pestaña se olvida.
+  const [reportCategory, setReportCategory] = useState<IncidentReport['category'] | undefined>(undefined);
   useEffect(() => {
-    if (activeTab !== 'reportar') setReportView('nuevo');
+    if (activeTab !== 'reportar') {
+      setReportView('nuevo');
+      setReportCategory(undefined);
+    }
   }, [activeTab]);
+
+  // Inicio abre la guía con el buscador enfocado; la nav la abre normal.
+  const [guiaSearchFocus, setGuiaSearchFocus] = useState(false);
+  useEffect(() => {
+    if (activeTab !== 'guia') setGuiaSearchFocus(false);
+  }, [activeTab]);
+  const openGreenPoints = () => {
+    setFilters({ ...DEFAULT_FILTERS, category: 'reciclables' });
+    setActiveTab('mapa');
+  };
 
   // Cada pestaña abre arriba (si no, Inicio → historial abre a mitad de la lista).
   // Con llaves: en Chromium reciente scrollTo devuelve una Promise y React la tomaría como cleanup.
@@ -321,9 +337,10 @@ export default function App() {
               reports={reports}
               profile={profile}
               onNavigate={(tab) => setActiveTab(tab)}
-              onOpenGreenPoints={() => {
-                setFilters({ ...DEFAULT_FILTERS, category: 'reciclables' });
-                setActiveTab('mapa');
+              onOpenGreenPoints={openGreenPoints}
+              onOpenGuia={(buscar) => {
+                setGuiaSearchFocus(buscar);
+                setActiveTab('guia');
               }}
               onOpenReportHistory={() => {
                 setReportView('historial');
@@ -358,6 +375,19 @@ export default function App() {
             />
           )}
   
+          {activeTab === 'guia' && (
+            <GuiaScreen
+              miServicio={miServicio}
+              onOpenMiDireccion={() => setShowMiDireccion(true)}
+              onOpenGreenPoints={openGreenPoints}
+              onReport={(category) => {
+                setReportCategory(category);
+                setActiveTab('reportar');
+              }}
+              autoFocusSearch={guiaSearchFocus}
+            />
+          )}
+
           {activeTab === 'reportar' && (
             <ReportScreen
               reports={reports}
@@ -365,6 +395,7 @@ export default function App() {
               onExportReport={handleDownloadReceipt}
               profile={profile}
               initialView={reportView}
+              initialCategory={reportCategory}
             />
           )}
         </m.div>

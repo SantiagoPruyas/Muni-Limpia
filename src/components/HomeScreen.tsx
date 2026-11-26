@@ -9,6 +9,7 @@ import {
   Megaphone,
   CalendarDays,
   Navigation,
+  Search,
   type LucideIcon,
 } from 'lucide-react';
 import { ZoneLocation, IncidentReport, UserProfile, NavTab } from '../types';
@@ -23,6 +24,8 @@ interface HomeScreenProps {
   currentZone: ZoneLocation | null;
   miDireccion: MiDireccion | null;
   onOpenMiDireccion: () => void;
+  /** Abre la guía de residuos; con `buscar`, con el buscador «¿Dónde va esto?» enfocado. */
+  onOpenGuia: (buscar: boolean) => void;
   reports: IncidentReport[];
   profile: UserProfile;
   onNavigate: (tab: NavTab) => void;
@@ -46,6 +49,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   currentZone,
   miDireccion,
   onOpenMiDireccion,
+  onOpenGuia,
   reports,
   profile,
   onNavigate,
@@ -267,9 +271,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* Guía de separación */}
       <section aria-labelledby="guide-title" className="flex flex-col gap-3">
-        <h2 id="guide-title" className="font-display text-[17px] leading-6 font-bold text-ink">
-          Cómo separar tus residuos
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 id="guide-title" className="font-display text-[17px] leading-6 font-bold text-ink">
+            Cómo separar tus residuos
+          </h2>
+          <button onClick={() => onOpenGuia(false)} className="text-sm font-semibold text-brand-600 hover:underline px-1 py-2">
+            Ver guía
+          </button>
+        </div>
+        <button
+          id="home-donde-va"
+          onClick={() => onOpenGuia(true)}
+          className="h-12 rounded-control bg-surface-card border border-line hover:border-brand-500 flex items-center gap-2.5 px-3.5 text-left transition-colors"
+        >
+          <Search className="w-5 h-5 text-ink-muted shrink-0" aria-hidden="true" />
+          <span className="text-base text-ink-muted">¿Dónde va esto? Pilas, aceite, ramas…</span>
+        </button>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {guide.map(({ meta, title, desc }) => (
             <div key={title} className="bg-surface-card p-3 rounded-card border border-line flex items-start gap-3">
