@@ -1,61 +1,13 @@
 import { ZoneLocation, IncidentReport, NotificationItem } from '../types';
 import { reportCategoryLabel } from './reports';
+import { ZONAS } from './zonas';
+import { servicioDeZona } from '../lib/miDireccion';
 
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
+// Recolección domiciliaria: las 34 zonas reales. Puntos Verdes y poda siguen siendo de ejemplo.
 export const CORRIENTES_ZONES: ZoneLocation[] = [
-  {
-    id: 'junin-1200',
-    name: 'Calle Junín 1200',
-    subtitle: 'Barrio Centro, Corrientes',
-    type: 'Residuos Comunes',
-    status: 'EN CAMINO',
-    address: 'Calle Junín 1200',
-    neighborhood: 'Barrio Centro',
-    days: [1, 3, 5],
-    start: '20:00',
-    end: '22:00',
-    frequency: 'Lun, Mié, Vie',
-    timeWindow: '20:00 - 22:00',
-    shift: 'Nocturno',
-    truckNumber: 'Móvil 14',
-    description: 'Recolección nocturna domiciliaria de residuos comunes en el eje comercial y residencial de Junín.',
-    coordinates: { lat: -27.4698, lng: -58.8341 },
-    mapPosition: { x: 50, y: 52 },
-    category: 'residuos-comunes',
-    stops: [
-      { id: 's1', name: 'Junín & Santa Fe', time: '20:05', done: true },
-      { id: 's2', name: 'Junín & San Lorenzo', time: '20:15', done: true },
-      { id: 's3', name: 'Junín 1200 (Tu zona)', time: '20:30', done: false, isCurrent: true },
-      { id: 's4', name: 'Junín & Córdoba', time: '20:45', done: false },
-      { id: 's5', name: 'Junín & Mendoza', time: '21:00', done: false },
-    ],
-  },
-  {
-    id: 'zona-centro-diurna',
-    name: 'Zona Centro',
-    subtitle: 'Recolección diurna regular',
-    type: 'Residuos Comunes',
-    status: 'PROGRAMADO',
-    address: 'Casco céntrico e histórico',
-    neighborhood: 'Barrio Centro',
-    days: [1, 2, 3, 4, 5, 6],
-    start: '06:00',
-    end: '14:00',
-    frequency: 'Lunes a sábado',
-    timeWindow: '06:00 - 14:00',
-    shift: 'Matutino',
-    truckNumber: 'Móvil 08',
-    description: 'Circuito matutino diario para recolección domiciliaria y de comercios en el radio céntrico.',
-    coordinates: { lat: -27.4660, lng: -58.8360 },
-    mapPosition: { x: 48, y: 46 },
-    category: 'residuos-comunes',
-    stops: [
-      { id: 's10', name: 'Plaza 25 de Mayo', time: '06:30', done: false },
-      { id: 's11', name: 'Pellegrini & Rioja', time: '07:15', done: false },
-      { id: 's12', name: '9 de Julio & Salta', time: '08:00', done: false },
-    ],
-  },
+  ...ZONAS.map(servicioDeZona),
   {
     id: 'pv-parque-mitre',
     name: 'Punto Verde Parque Mitre',
@@ -118,26 +70,6 @@ export const CORRIENTES_ZONES: ZoneLocation[] = [
     mapPosition: { x: 62, y: 72 },
     category: 'poda-escombros',
   },
-  {
-    id: 'costanera-arazaty',
-    name: 'Costanera Sur / Playa Arazaty',
-    subtitle: 'Operativo especial ribereño',
-    type: 'Residuos Comunes',
-    status: 'EN CURSO',
-    address: 'Av. Costanera Juan Pablo II & Lavalle',
-    neighborhood: 'Barrio Arazaty',
-    days: EVERY_DAY,
-    start: '22:00',
-    end: '02:00',
-    frequency: 'Todos los días',
-    timeWindow: '22:00 - 02:00',
-    shift: 'Nocturno',
-    truckNumber: 'Móvil 22',
-    description: 'Servicio reforzado nocturno en paseos turísticos, gastronómicos y costanera.',
-    coordinates: { lat: -27.4735, lng: -58.8480 },
-    mapPosition: { x: 26, y: 64 },
-    category: 'residuos-comunes',
-  }
 ];
 
 // Seeds "de hoy" relativos al reloj, para que nunca queden en el futuro.
@@ -189,24 +121,6 @@ export const INITIAL_REPORTS: IncidentReport[] = [
 ];
 
 export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'notif-1',
-    title: 'Camión recolector aproximándose',
-    message: 'El camión de residuos comunes está a 3 cuadras de Junín 1200.',
-    time: 'Hace 8 min',
-    read: false,
-    type: 'truck_nearby',
-    zoneId: 'junin-1200',
-  },
-  {
-    id: 'notif-2',
-    title: 'Horario nocturno de recolección',
-    message: 'Recordá sacar tus bolsas entre las 19:30 y 20:00 hs.',
-    time: 'Hace 1 hora',
-    read: false,
-    type: 'schedule_change',
-    zoneId: 'junin-1200',
-  },
   {
     id: 'notif-3',
     title: 'Reclamo #ML-2026-8921 resuelto',

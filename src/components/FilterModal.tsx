@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { X, SlidersHorizontal } from 'lucide-react';
 import { FilterCategory, ZoneFilters } from '../types';
-import { NEIGHBORHOODS_CORRIENTES } from '../data/corrientesData';
 import { categoryMeta } from '../lib/categoryMeta';
 import { Modal } from './Modal';
 
@@ -103,31 +102,13 @@ export const FilterModal: React.FC<FilterModalProps> = ({ onClose, onApplyFilter
               </div>
             </div>
 
-            <div className="flex flex-col gap-2">
-              <label htmlFor="filter-neighborhood" className="text-sm font-semibold text-ink">
-                Barrio
-              </label>
-              <select
-                id="filter-neighborhood"
-                value={draft.neighborhood}
-                onChange={(e) => setDraft((prev) => ({ ...prev, neighborhood: e.target.value }))}
-                className="h-12 px-3 bg-surface-card border border-line-strong rounded-control text-base text-ink outline-none focus:border-brand-600"
-              >
-                <option value="todos">Todos los barrios</option>
-                {NEIGHBORHOODS_CORRIENTES.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
 
           {/* Footer */}
           <div className="p-4 border-t border-line bg-surface flex items-center gap-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <button
               type="button"
-              onClick={() => setDraft({ category: 'todos', neighborhood: 'todos', shift: 'todos' })}
+              onClick={() => setDraft({ category: 'todos', shift: 'todos' })}
               className="px-4 h-12 bg-surface-card hover:bg-surface-muted border border-line rounded-control text-sm font-semibold text-ink-muted"
             >
               Restablecer

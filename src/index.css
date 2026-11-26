@@ -55,15 +55,9 @@
 
   /* Movimiento: 150–250 ms, ease-out al entrar. Hojas, modales, toasts y pestañas usan `motion`. */
   --animate-fadeIn: fadeIn 200ms ease-out both;
-  /* Halo "en vivo" del camión: la única animación continua */
-  --animate-halo: halo 2s ease-out infinite;
 
   @keyframes fadeIn {
     from { opacity: 0; }
-  }
-  @keyframes halo {
-    from { opacity: 0.45; transform: scale(1); }
-    to { opacity: 0; transform: scale(1.7); }
   }
 }
 
@@ -125,7 +119,8 @@
   padding: 0 4px !important;
 }
 
-/* Polilínea de recorrido: el color sale del token, no de un hex en JS */
-.route-line {
-  stroke: var(--color-brand-500);
+/* Área de la zona seleccionada: el color sale del token, no de un hex en JS */
+.zone-area {
+  stroke: var(--color-brand-600);
+  fill: var(--color-brand-500);
 }

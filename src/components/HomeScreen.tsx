@@ -72,9 +72,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const greenPoints = categoryMeta['puntos-verdes'];
   const shortcuts: Shortcut[] = [
-    { id: 'mapa', title: 'Mapa en vivo', desc: 'Ubicá camiones, zonas y Puntos Verdes', Icon: MapPin, color: 'var(--color-brand-600)', onClick: () => onNavigate('mapa') },
+    { id: 'mapa', title: 'Mapa', desc: 'Zonas de recolección y Puntos Verdes', Icon: MapPin, color: 'var(--color-brand-600)', onClick: () => onNavigate('mapa') },
     { id: 'reportar', title: 'Reportar reclamo', desc: 'Microbasurales, ramas o contenedores', Icon: Megaphone, color: 'var(--color-brand-600)', onClick: () => onNavigate('reportar') },
-    { id: 'horarios', title: 'Horarios', desc: 'Turnos de mañana, tarde y noche', Icon: CalendarDays, color: 'var(--color-brand-600)', onClick: () => onNavigate('horarios') },
+    { id: 'horarios', title: 'Horarios', desc: 'Días y franjas de cada zona', Icon: CalendarDays, color: 'var(--color-brand-600)', onClick: () => onNavigate('horarios') },
     { id: 'reciclaje', title: greenPoints.label, desc: 'Plástico, cartón, vidrio, latas y pilas', Icon: greenPoints.Icon, color: `var(--color-${greenPoints.colorToken})`, onClick: onOpenGreenPoints },
   ];
 

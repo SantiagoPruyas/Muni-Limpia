@@ -10,8 +10,8 @@ interface ShareModalProps {
 
 const buildShareText = (zone: ZoneLocation) =>
   zone.type === 'Punto Verde'
-    ? `♻️ Muni Limpia · ${zone.name} (${zone.neighborhood}) recibe reciclables: ${zone.frequency}, ${zone.timeWindow} hs. Llevá plásticos, cartón y vidrio limpios y secos.`
-    : `🚛 Muni Limpia · En ${zone.name} (${zone.neighborhood}) pasa la recolección de ${zone.type.toLowerCase()}: ${zone.frequency}, ${zone.timeWindow} hs. Sacá tus residuos en ese horario y ayudanos a mantener limpia la ciudad.`;
+    ? `♻️ Muni Limpia · ${zone.name}${zone.neighborhood ? ` (${zone.neighborhood})` : ''} recibe reciclables: ${zone.frequency}, ${zone.timeWindow} hs. Llevá plásticos, cartón y vidrio limpios y secos.`
+    : `🚛 Muni Limpia · En la ${zone.name}${zone.neighborhood ? ` (${zone.neighborhood})` : ''} pasa la recolección de ${zone.type.toLowerCase()}: ${zone.frequency}, ${zone.timeWindow} hs. Sacá tus residuos en ese horario y ayudanos a mantener limpia la ciudad.`;
 
 export const ShareModal: React.FC<ShareModalProps> = ({ zone, onClose }) => {
   const [copied, setCopied] = useState(false);

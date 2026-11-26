@@ -36,12 +36,11 @@ import { APP_COLUMN, MAP_SCREEN_HEIGHT } from './lib/layout';
 // Leaflet (≈43 kB gzip más su CSS) se carga recién al abrir el mapa: la app arranca en Inicio.
 const MapScreen = lazy(() => import('./components/MapScreen').then((mod) => ({ default: mod.MapScreen })));
 
-const DEFAULT_FILTERS: ZoneFilters = { category: 'todos', neighborhood: 'todos', shift: 'todos' };
+const DEFAULT_FILTERS: ZoneFilters = { category: 'todos', shift: 'todos' };
 const matchesFilters = (z: ZoneLocation, f: ZoneFilters) =>
   (f.category === 'todos' || z.category === f.category) &&
-  (f.neighborhood === 'todos' || z.neighborhood === f.neighborhood) &&
   (f.shift === 'todos' || z.shift === f.shift);
-const INITIAL_REMINDERS = ['junin-1200'];
+const INITIAL_REMINDERS: string[] = [];
 // Perfil demo ficticio (D5)
 const INITIAL_PROFILE: UserProfile = {
   name: 'Vecina/o Demo',
@@ -93,7 +92,7 @@ export default function App() {
   const setCategory = (category: FilterCategory) => setFilters((prev) => ({ ...prev, category }));
   const clearFilters = () => setFilters(DEFAULT_FILTERS);
 
-  const [selectedZone, setSelectedZone] = useState<ZoneLocation>(CORRIENTES_ZONES[0]); // Junin 1200
+  const [selectedZone, setSelectedZone] = useState<ZoneLocation>(CORRIENTES_ZONES[0]);
   const [activeReminders, setActiveReminders] = useState<string[]>(INITIAL_REMINDERS);
 
   // Seleccionar una zona que el filtro oculta (voz, notificaciones) limpia el filtro.
@@ -119,6 +118,11 @@ export default function App() {
     if (guardada) resolverDireccion(guardada).then(setMiDireccion);
   }, []);
   const miServicio = useMemo(() => (miDireccion ? servicioDeDireccion(miDireccion) : null), [miDireccion]);
+  // La zona del vecino se muestra con la franja de su cuadra (y su pin en su casa), no con la de toda la zona.
+  const zonesToShow = useMemo(
+    () => (miServicio ? filteredZones.map((z) => (z.id === miServicio.id ? miServicio : z)) : filteredZones),
+    [filteredZones, miServicio]
+  );
 
   const handleSaveMiDireccion = (direccion: MiDireccion) => {
     setMiDireccion(direccion);
@@ -292,7 +296,7 @@ export default function App() {
           {activeTab === 'mapa' && (
             <Suspense fallback={<div className={`${MAP_SCREEN_HEIGHT} bg-surface-muted`} />}>
             <MapScreen
-              zones={filteredZones}
+              zones={zonesToShow}
               selectedZone={selectedZone}
               onSelectZone={selectZone}
               activeCategory={filters.category}
@@ -333,7 +337,7 @@ export default function App() {
   
           {activeTab === 'horarios' && (
             <SchedulesScreen
-              zones={filteredZones}
+              zones={zonesToShow}
               activeCategory={filters.category}
               onSelectCategory={setCategory}
               onClearFilters={clearFilters}
@@ -348,6 +352,9 @@ export default function App() {
               onExportSchedule={handleDownloadSchedule}
               onShare={(zone) => setShareZone(zone)}
               activeReminders={activeReminders}
+              miDireccion={miDireccion}
+              miServicio={miServicio}
+              onOpenMiDireccion={() => setShowMiDireccion(true)}
             />
           )}
   

@@ -1,5 +1,5 @@
 import { ZoneLocation } from '../types';
-import { MiDireccion, textoDias } from '../data/zonas';
+import { MiDireccion, Zona, franjaZona, textoDias } from '../data/zonas';
 
 // Solo en este navegador: la dirección del vecino no sale del teléfono.
 const CLAVE = 'muni-limpia:mi-direccion';
@@ -30,23 +30,47 @@ export function borrarDireccion() {
   }
 }
 
+// Centro aproximado de la zona (promedio de los vértices del anillo más grande), para su pin en el mapa.
+const centro = (zona: Zona) => {
+  const anillo = zona.poligonos.reduce((a, b) => (b.length > a.length ? b : a));
+  const lat = anillo.reduce((s, p) => s + p[0], 0) / anillo.length;
+  const lng = anillo.reduce((s, p) => s + p[1], 0) / anillo.length;
+  return { lat, lng };
+};
+
+/** Una zona real como servicio de la app, con la franja aproximada de toda la zona. */
+export function servicioDeZona(zona: Zona): ZoneLocation {
+  const { desde, hasta } = franjaZona(zona);
+  return {
+    id: zona.id,
+    name: zona.nombre,
+    subtitle: textoDias(zona),
+    type: 'Residuos Comunes',
+    status: 'PROGRAMADO',
+    address: zona.nombre,
+    // Las zonas no coinciden con barrios: no se inventa uno.
+    neighborhood: '',
+    days: zona.dias,
+    start: desde,
+    end: hasta,
+    frequency: textoDias(zona),
+    timeWindow: `aprox. ${desde} – ${hasta}`,
+    shift: zona.turno === 'diurno' ? 'Matutino' : 'Nocturno',
+    description: `Recolección domiciliaria de residuos comunes de la ${zona.nombre.toLowerCase()}. Cada cuadra tiene su horario dentro de esta franja: cargá tu dirección para ver el tuyo.`,
+    coordinates: centro(zona),
+    mapPosition: { x: 50, y: 50 },
+    category: 'residuos-comunes',
+  };
+}
+
 /** La franja del vecino como un servicio de la app: así Inicio, avisos y descargas la usan igual que cualquier zona. */
 export const servicioDeDireccion = ({ texto, lat, lng, zona, franja }: MiDireccion): ZoneLocation => ({
-  id: zona.id,
-  name: zona.nombre,
+  ...servicioDeZona(zona),
   subtitle: texto,
-  type: 'Residuos Comunes',
-  status: 'PROGRAMADO',
   address: texto,
-  neighborhood: zona.nombre,
-  days: zona.dias,
   start: franja.desde,
   end: franja.hasta,
-  frequency: textoDias(zona),
   timeWindow: `aprox. ${franja.desde} – ${franja.hasta}`,
-  shift: zona.turno === 'diurno' ? 'Matutino' : 'Nocturno',
-  description: `Recolección domiciliaria de residuos comunes, ${zona.nombre.toLowerCase()}.`,
+  description: `Recolección domiciliaria de residuos comunes en ${texto} (${zona.nombre.toLowerCase()}).`,
   coordinates: { lat, lng },
-  mapPosition: { x: 50, y: 50 },
-  category: 'residuos-comunes',
 });

@@ -10,10 +10,13 @@ import {
   Share2,
   Route,
   SlidersHorizontal,
+  Navigation,
+  ChevronRight,
 } from 'lucide-react';
 import { ZoneLocation, FilterCategory } from '../types';
 import { categoryMeta } from '../lib/categoryMeta';
 import { DAY_NAMES, cityClock, nextService } from '../data/schedule';
+import { MiDireccion } from '../data/zonas';
 
 interface SchedulesScreenProps {
   /** Ya filtradas por App (mismo filtro que el mapa). */
@@ -28,6 +31,10 @@ interface SchedulesScreenProps {
   onExportSchedule: (zone: ZoneLocation) => void;
   onShare: (zone: ZoneLocation) => void;
   activeReminders: string[];
+  miDireccion: MiDireccion | null;
+  /** Servicio de la cuadra del vecino (franja propia, no la de toda la zona). */
+  miServicio: ZoneLocation | null;
+  onOpenMiDireccion: () => void;
 }
 
 type DayFilter = 'hoy' | 'todos' | number;
@@ -65,6 +72,9 @@ export const SchedulesScreen: React.FC<SchedulesScreenProps> = ({
   onExportSchedule,
   onShare,
   activeReminders,
+  miDireccion,
+  miServicio,
+  onOpenMiDireccion,
 }) => {
   const [searchFilter, setSearchFilter] = useState('');
   const [selectedDay, setSelectedDay] = useState<DayFilter>('hoy');
@@ -94,9 +104,47 @@ export const SchedulesScreen: React.FC<SchedulesScreenProps> = ({
   return (
     <div id="schedules-screen" className="flex-1 w-full max-w-2xl mx-auto px-4 pt-4 pb-24 flex flex-col gap-4">
       <div>
-        <h1 className="font-display text-2xl font-extrabold text-ink tracking-tight">Horarios y recorridos</h1>
-        <p className="text-sm text-ink-muted">Cronograma oficial de recolección de la Ciudad de Corrientes</p>
+        <h1 className="font-display text-2xl font-extrabold text-ink tracking-tight">Horarios</h1>
+        <p className="text-sm text-ink-muted">Días y franjas de recolección de cada zona de la ciudad</p>
       </div>
+
+      {/* Tu cuadra primero: es lo que el vecino viene a buscar */}
+      {miDireccion && miServicio ? (
+        <section
+          id="schedules-my-zone"
+          aria-labelledby="schedules-my-zone-title"
+          className="bg-brand-700 text-white rounded-card p-4 shadow-elev-2 flex flex-col gap-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="schedules-my-zone-title" className="text-xs font-semibold uppercase tracking-wider text-white/80">
+              Tu cuadra · {miDireccion.zona.nombre}
+            </h2>
+            <button onClick={onOpenMiDireccion} className="text-sm font-semibold underline-offset-2 hover:underline px-1 py-1 -my-1">
+              Cambiar
+            </button>
+          </div>
+          <p className="font-display text-xl leading-[26px] font-bold tabular-nums">{miServicio.timeWindow}</p>
+          <p className="text-sm text-white/90">
+            {miServicio.frequency} · {nextService(miServicio).label}
+          </p>
+          <p className="text-xs text-white/80 truncate">{miDireccion.texto}</p>
+        </section>
+      ) : (
+        <button
+          id="schedules-set-address"
+          onClick={onOpenMiDireccion}
+          className="w-full flex items-center gap-3 p-4 rounded-card bg-brand-soft border border-brand-500/40 text-left hover:border-brand-500 transition-colors"
+        >
+          <span className="w-10 h-10 shrink-0 rounded-control bg-brand-600 text-white flex items-center justify-center">
+            <Navigation className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-semibold text-ink">¿Cuándo pasa por tu cuadra?</span>
+            <span className="block text-sm text-ink-muted">Cargá tu dirección para ver tu horario exacto.</span>
+          </span>
+          <ChevronRight className="w-5 h-5 text-brand-600 shrink-0" aria-hidden="true" />
+        </button>
+      )}
 
       <label className="bg-surface-card h-12 rounded-control flex items-center px-3.5 gap-2.5 border border-line focus-within:border-brand-500">
         <Search className="w-5 h-5 text-ink-muted shrink-0" aria-hidden="true" />
@@ -104,8 +152,8 @@ export const SchedulesScreen: React.FC<SchedulesScreenProps> = ({
           type="search"
           value={searchFilter}
           onChange={(e) => setSearchFilter(e.target.value)}
-          placeholder="Buscá por barrio, calle o zona"
-          aria-label="Buscar por barrio, calle o zona"
+          placeholder="Buscá una zona (ej.: zona 7) o un Punto Verde"
+          aria-label="Buscar una zona o un Punto Verde"
           className="bg-transparent border-none outline-none w-full text-base text-ink placeholder:text-ink-muted"
         />
       </label>
@@ -118,7 +166,7 @@ export const SchedulesScreen: React.FC<SchedulesScreenProps> = ({
           <SlidersHorizontal className="w-4 h-4 text-brand-600 shrink-0" aria-hidden="true" />
           <span className="flex-1">
             {hiddenFilterCount === 1 ? '1 filtro del mapa activo' : `${hiddenFilterCount} filtros del mapa activos`}{' '}
-            <span className="text-ink-muted">(barrio o turno)</span>
+            <span className="text-ink-muted">(turno)</span>
           </span>
           <button
             onClick={onClearFilters}
@@ -240,10 +288,12 @@ export const SchedulesScreen: React.FC<SchedulesScreenProps> = ({
                         <span className="sr-only">, ver en el mapa</span>
                       </button>
                     </h3>
-                    <div className="flex items-center gap-1 text-sm text-ink-muted">
-                      <MapPin className="w-4 h-4 text-brand-600 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{zone.neighborhood}</span>
-                    </div>
+                    {zone.neighborhood && (
+                      <div className="flex items-center gap-1 text-sm text-ink-muted">
+                        <MapPin className="w-4 h-4 text-brand-600 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{zone.neighborhood}</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="relative z-10 flex gap-1 -mr-1.5 -mt-1.5">
@@ -319,7 +369,7 @@ export const SchedulesScreen: React.FC<SchedulesScreenProps> = ({
                     )}
                   </button>
 
-                  {!isGreenPoint && (
+                  {!isGreenPoint && !!zone.stops?.length && (
                     <button
                       onClick={() => onOpenRouteDetails(zone)}
                       aria-label={`Ver recorrido de ${zone.name}`}

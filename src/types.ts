@@ -14,7 +14,6 @@ export type ZoneShift = 'Matutino' | 'Vespertino' | 'Nocturno';
 
 export interface ZoneFilters {
   category: FilterCategory;
-  neighborhood: string;
   shift: ZoneShift | 'todos';
 }
 

@@ -130,13 +130,13 @@ export function downloadSchedule(zone: ZoneLocation): Promise<string> {
     `Horario de recolección · ${zone.name}`,
     `<h1>Horario de recolección · ${escapeHtml(zone.name)}</h1>
 <table>${rows([
-      ['Barrio', zone.neighborhood],
+      ...(zone.neighborhood ? [['Barrio', zone.neighborhood] as [string, string]] : []),
+      ['Dirección', zone.address === zone.name ? '' : zone.address],
       ['Servicio', zone.type],
       ['Días', zone.frequency],
       ['Horario', zone.timeWindow],
       ['Turno', zone.shift],
-      ['Unidad', zone.truckNumber || 'Servicio general'],
-    ])}</table>
+    ].filter(([, valor]) => valor) as [string, string][])}</table>
 <p class="note">Sacá las bolsas entre 15 y 30 minutos antes del horario, bien cerradas. Llevá los reciclables limpios y secos a un Punto Verde. Para ramas y escombros, pedí el retiro especial a la Línea 147.</p>`
   );
 }

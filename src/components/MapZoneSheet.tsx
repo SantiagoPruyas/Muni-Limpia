@@ -38,7 +38,8 @@ export const MapZoneSheet: React.FC<MapZoneSheetProps> = ({
   const isGreenPoint = zone.type === 'Punto Verde';
   const meta = categoryMeta[zone.category];
   const badge = serviceBadge(zone);
-  const place = zone.address === zone.name ? zone.neighborhood : `${zone.address} · ${zone.neighborhood}`;
+  // Las zonas de recolección no tienen dirección ni barrio: queda vacío.
+  const place = [zone.address === zone.name ? '' : zone.address, zone.neighborhood].filter(Boolean).join(' · ');
 
   return (
     <section
@@ -66,7 +67,7 @@ export const MapZoneSheet: React.FC<MapZoneSheetProps> = ({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-display text-xl leading-[26px] font-bold text-ink">{zone.name}</h2>
-          <p className="text-sm text-ink-muted mt-0.5">{place}</p>
+          {place && <p className="text-sm text-ink-muted mt-0.5">{place}</p>}
         </div>
         <div
           id="map-sheet-status"
@@ -88,7 +89,7 @@ export const MapZoneSheet: React.FC<MapZoneSheetProps> = ({
         </div>
         <div className="flex items-center gap-2 rounded-control bg-surface-muted px-3 py-2.5 text-sm text-ink-body tabular-nums">
           <Clock className="w-4 h-4 text-brand-600 shrink-0" />
-          {zone.start} – {zone.end}
+          {zone.timeWindow}
         </div>
       </div>
 
@@ -132,14 +133,16 @@ export const MapZoneSheet: React.FC<MapZoneSheetProps> = ({
               {isReminderActive ? <BellRing className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
               {isReminderActive ? 'Aviso activado' : 'Avisame'}
             </button>
-            <button
-              id="btn-ver-recorrido"
-              onClick={() => onOpenRouteDetails(zone)}
-              className="h-12 px-3 rounded-control bg-surface-muted hover:bg-brand-soft text-brand-600 font-semibold text-sm flex items-center gap-1.5 transition-colors"
-            >
-              <Route className="w-4 h-4" />
-              Ver recorrido
-            </button>
+            {!!zone.stops?.length && (
+              <button
+                id="btn-ver-recorrido"
+                onClick={() => onOpenRouteDetails(zone)}
+                className="h-12 px-3 rounded-control bg-surface-muted hover:bg-brand-soft text-brand-600 font-semibold text-sm flex items-center gap-1.5 transition-colors"
+              >
+                <Route className="w-4 h-4" />
+                Ver recorrido
+              </button>
+            )}
           </>
         )}
         <button
