@@ -10,6 +10,7 @@ import {
   CalendarDays,
   Navigation,
   Search,
+  CalendarPlus,
   type LucideIcon,
 } from 'lucide-react';
 import { ZoneLocation, IncidentReport, UserProfile, NavTab } from '../types';
@@ -33,6 +34,7 @@ interface HomeScreenProps {
   onOpenReportHistory: () => void;
   onToggleReminder: (zone: ZoneLocation) => void;
   onExportSchedule: (zone: ZoneLocation) => void;
+  onAddToCalendar: (zone: ZoneLocation) => void;
   isReminderActive: boolean;
 }
 
@@ -57,6 +59,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenReportHistory,
   onToggleReminder,
   onExportSchedule,
+  onAddToCalendar,
   isReminderActive,
 }) => {
   const activeReports = reports.filter((r) => r.status !== 'resuelto');
@@ -186,6 +189,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           >
             {isReminderActive ? <BellRing className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
             {isReminderActive ? 'Aviso activado' : 'Avisame'}
+          </button>
+          <button
+            id="btn-home-calendar"
+            onClick={() => onAddToCalendar(currentZone)}
+            aria-label="Agregar a mi calendario"
+            title="Agregar a mi calendario"
+            className="h-12 w-12 shrink-0 rounded-control bg-brand-soft text-brand-700 inline-flex items-center justify-center hover:bg-surface-card transition-colors focus-visible:outline-white!"
+          >
+            <CalendarPlus className="w-5 h-5" />
           </button>
           <button
             id="btn-home-download-schedule"

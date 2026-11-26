@@ -1,5 +1,5 @@
 import { IncidentReport, ZoneLocation } from '../types';
-import { TIME_ZONE } from '../data/schedule';
+import { TIME_ZONE, cityClock } from '../data/schedule';
 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -139,4 +139,71 @@ export function downloadSchedule(zone: ZoneLocation): Promise<string> {
     ].filter(([, valor]) => valor) as [string, string][])}</table>
 <p class="note">Sacá la bolsa bien cerrada, en alto y poco antes de que pase el camión (hasta 30 minutos antes de la franja). Llevá los reciclables limpios y secos a un Punto Verde. Ramas, escombros y muebles no van en la bolsa: pedí el retiro especial desde Muni Limpia.</p>`
   );
+}
+
+const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+// Texto de iCalendar: se escapan barras, comas, punto y coma y saltos de línea.
+const icsText = (s: string) => s.replace(/[\\,;]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
+
+/**
+ * Evento semanal (.ics) con la franja del camión y una alarma `minutesBefore` antes, para sumarlo
+ * al calendario del teléfono: así el aviso llega aunque la app esté cerrada.
+ */
+export function downloadCalendar(zone: ZoneLocation, minutesBefore: number): Promise<string> {
+  const fileName = `MuniLimpia_${zone.id}.ics`;
+  const today = cityClock();
+  // Primer día de servicio desde hoy, en fecha de Corrientes.
+  const base = Date.UTC(today.year, today.month, today.date);
+  const offset = [0, 1, 2, 3, 4, 5, 6].find((k) => zone.days.includes((today.day + k) % 7)) ?? 0;
+  const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+  const start = toMin(zone.start);
+  const end = toMin(zone.end) > start ? toMin(zone.end) : toMin(zone.end) + 24 * 60;
+  const local = (minutes: number) => {
+    const d = new Date(base + offset * 86_400_000 + minutes * 60_000);
+    return `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}00`;
+  };
+  const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Municipalidad de Corrientes//Muni Limpia//ES',
+    'CALSCALE:GREGORIAN',
+    // Corrientes es UTC-3 todo el año (sin horario de verano).
+    'BEGIN:VTIMEZONE',
+    `TZID:${TIME_ZONE}`,
+    'BEGIN:STANDARD',
+    'DTSTART:19700101T000000',
+    'TZOFFSETFROM:-0300',
+    'TZOFFSETTO:-0300',
+    'TZNAME:-03',
+    'END:STANDARD',
+    'END:VTIMEZONE',
+    'BEGIN:VEVENT',
+    `UID:${zone.id}-${Date.now()}@munilimpia`,
+    `DTSTAMP:${now}`,
+    `DTSTART;TZID=${TIME_ZONE}:${local(start)}`,
+    `DTEND;TZID=${TIME_ZONE}:${local(end)}`,
+    `RRULE:FREQ=WEEKLY;BYDAY=${zone.days.map((d) => ICS_DAYS[d]).join(',')}`,
+    `SUMMARY:${icsText('Pasa el camión recolector')}`,
+    // "Mi ubicación" o un punto del mapa no son una dirección: va el nombre de la zona.
+    `LOCATION:${icsText(/^(Mi ubicación|Punto marcado en el mapa)$/.test(zone.address) ? zone.name : zone.address)}`,
+    `DESCRIPTION:${icsText(`${zone.name}. El camión pasa aproximadamente entre las ${zone.start} y las ${zone.end}. Sacá la bolsa bien cerrada y en alto, poco antes de que pase.`)}`,
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${icsText('Sacá la bolsa: pasa el camión recolector')}`,
+    `TRIGGER:-PT${minutesBefore}M`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  const url = URL.createObjectURL(new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return Promise.resolve(fileName);
 }

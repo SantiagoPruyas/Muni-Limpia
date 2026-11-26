@@ -76,5 +76,7 @@ export interface UserProfile {
   neighborhood: string;
   address: string;
   notificationsEnabled: boolean;
+  /** Minutos de anticipación de los recordatorios. */
+  reminderMinutes: number;
   soundEnabled: boolean;
 }

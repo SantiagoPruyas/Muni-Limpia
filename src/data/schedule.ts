@@ -103,3 +103,25 @@ export function nextService(zone: ZoneLocation, now: Date = new Date()): Service
 
   return { state: 'proximo', startsInMin: Infinity, label: 'Sin servicio programado', ...greenPoint(false) };
 }
+
+/**
+ * «No pasó el camión»: ¿ya tenía que haber pasado por la cuadra del vecino?
+ * Mientras la franja está en curso el reclamo espera: la franja es aproximada y el camión puede estar en camino.
+ */
+export function contextoRecoleccion(zone: ZoneLocation, now = new Date()): { esperar: boolean; texto: string } {
+  const service = nextService(zone, now);
+  if (service.state === 'en-curso') {
+    return { esperar: true, texto: `Ahora es la franja de tu cuadra (${zone.timeWindow}): el camión puede estar en camino. Si cuando termine no pasó, enviá el reclamo.` };
+  }
+  if (service.state === 'hoy') {
+    return { esperar: false, texto: `Hoy el camión pasa ${zone.timeWindow}. Si el reclamo es por hoy, esperá a que termine la franja.` };
+  }
+  const clock = cityClock(now);
+  const terminoHoy = zone.days.includes(clock.day) && toMinutes(zone.end) > toMinutes(zone.start) && clock.hours * 60 + clock.minutes >= toMinutes(zone.end);
+  return {
+    esperar: false,
+    texto: terminoHoy
+      ? `La franja de hoy terminó a las ${zone.end}. Si el camión no pasó por tu cuadra, contanos.`
+      : `Hoy no hay recolección en tu zona. La próxima: ${service.label.toLowerCase()}.`,
+  };
+}

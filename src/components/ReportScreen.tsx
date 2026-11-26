@@ -15,7 +15,9 @@ import {
   Send,
   X,
 } from 'lucide-react';
-import { IncidentReport, UserProfile } from '../types';
+import { IncidentReport, UserProfile, ZoneLocation } from '../types';
+import { contextoRecoleccion } from '../data/schedule';
+import { miUbicacion } from '../services/geocoder';
 import { NEIGHBORHOODS_CORRIENTES } from '../data/corrientesData';
 import { REPORT_CATEGORIES, REPORT_STATUS_STEPS, formatReportDate } from '../data/reports';
 import { reportStatusBadge } from '../lib/reportStatusMeta';
@@ -32,6 +34,9 @@ interface ReportScreenProps {
   initialView?: View;
   /** La guía abre el formulario con la categoría ya elegida (p. ej. retiro de poda). */
   initialCategory?: IncidentReport['category'];
+  /** Servicio de la cuadra del vecino: da contexto a «No pasó el camión». */
+  miServicio: ZoneLocation | null;
+  onOpenMiDireccion: () => void;
 }
 
 // "Tomar foto" usa fotos locales (sin red). Fuente: Wikimedia Commons.
@@ -40,8 +45,8 @@ interface ReportScreenProps {
 // bolsas-acumuladas: "Brooklyn NY assorted photos 12 garbage bags near No Dumping sign.jpg" (CC0)
 const DEMO_PHOTOS = ['/demo/microbasural-vereda.jpg', '/demo/contenedor-desbordado.jpg', '/demo/bolsas-acumuladas.jpg'];
 
-// Lo que "detecta" el GPS simulado.
-const DETECTED_LOCATION = { address: 'Calle Junín 1250, Corrientes', neighborhood: 'Barrio Centro' };
+// Direcciones "genéricas" de Mi dirección que no sirven como dirección de un reclamo.
+const DIRECCION_GENERICA = /^(Mi ubicación|Punto marcado en el mapa)$/;
 
 const sectionClass = 'bg-surface-card rounded-card border border-line shadow-elev-1 p-4 flex flex-col gap-3';
 const sectionTitleClass = 'font-display text-[17px] leading-6 font-bold text-ink';
@@ -58,15 +63,19 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
   profile,
   initialView = 'nuevo',
   initialCategory = 'microbasural',
+  miServicio,
+  onOpenMiDireccion,
 }) => {
   const [view, setView] = useState<View>(initialView);
   const [submitted, setSubmitted] = useState<IncidentReport | null>(null);
 
   // Form
   const [category, setCategory] = useState<IncidentReport['category']>(initialCategory);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(initialCategory === 'falta_recoleccion' ? 'No pasó el camión' : '');
   const [description, setDescription] = useState('');
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState(
+    miServicio && !DIRECCION_GENERICA.test(miServicio.address) ? miServicio.address : ''
+  );
   const [neighborhood, setNeighborhood] = useState(profile.neighborhood || 'Barrio Centro');
   const [isLocating, setIsLocating] = useState(false);
   const [locationDetected, setLocationDetected] = useState(false);
@@ -122,8 +131,15 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
     if (!(e.key in moves)) return;
     e.preventDefault();
     const next = (moves[e.key] + REPORT_CATEGORIES.length) % REPORT_CATEGORIES.length;
-    setCategory(REPORT_CATEGORIES[next].id);
+    elegirCategoria(REPORT_CATEGORIES[next].id);
     categoryRefs.current[next]?.focus();
+  };
+
+  const contexto = category === 'falta_recoleccion' && miServicio ? contextoRecoleccion(miServicio) : null;
+
+  const elegirCategoria = (id: IncidentReport['category']) => {
+    setCategory(id);
+    if (id === 'falta_recoleccion' && !title.trim()) setTitle('No pasó el camión');
   };
 
   // Los botones ocupados usan aria-disabled y no `disabled`, que le saca el foco al botón.
@@ -131,13 +147,14 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
     if (isLocating) return;
     setIsLocating(true);
     setLocationDetected(false);
-    setTimeout(() => {
-      setAddress(DETECTED_LOCATION.address);
-      setNeighborhood(DETECTED_LOCATION.neighborhood);
-      setErrors((prev) => ({ ...prev, address: undefined }));
-      setIsLocating(false);
-      setLocationDetected(true);
-    }, 600);
+    miUbicacion()
+      .then(({ lat, lng }) => {
+        setAddress(`Ubicación GPS ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        setErrors((prev) => ({ ...prev, address: undefined }));
+        setLocationDetected(true);
+      })
+      .catch((err: Error) => setErrors((prev) => ({ ...prev, address: err.message })))
+      .finally(() => setIsLocating(false));
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -164,7 +181,7 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || contexto?.esperar) return;
     const nextErrors = {
       title: title.trim() ? undefined : 'Escribí un título para tu reclamo.',
       address: address.trim() ? undefined : 'Indicá la dirección o una referencia.',
@@ -181,7 +198,12 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
         category,
         categoryLabel: REPORT_CATEGORIES.find((c) => c.id === category)?.label ?? 'Reclamo',
         title: title.trim(),
-        description: description.trim() || 'Reclamo registrado por un vecino desde Muni Limpia.',
+        description:
+          (description.trim() || 'Reclamo registrado por un vecino desde Muni Limpia.') +
+          // Para la Municipalidad: contra qué franja se reclama.
+          (category === 'falta_recoleccion' && miServicio
+            ? `\n\nFranja de la cuadra: ${miServicio.timeWindow} (${miServicio.name}).`
+            : ''),
         address: address.trim(),
         neighborhood,
         photoUrl: photoPreview || undefined,
@@ -362,7 +384,7 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
                     aria-labelledby={`report-cat-${cat.id}`}
                     aria-describedby={`report-cat-${cat.id}-desc`}
                     tabIndex={isSelected ? 0 : -1}
-                    onClick={() => setCategory(cat.id)}
+                    onClick={() => elegirCategoria(cat.id)}
                     onKeyDown={(e) => handleCategoryKeyDown(e, i)}
                     className={`relative text-left p-3 rounded-control border-2 flex flex-col gap-2 transition-colors ${
                       isSelected ? 'border-brand-600 bg-brand-soft' : 'border-line bg-surface-card hover:border-line-strong'
@@ -387,6 +409,30 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
               })}
             </div>
           </section>
+
+          {/* «No pasó el camión»: contra la franja de la cuadra */}
+          {category === 'falta_recoleccion' && (
+            <div
+              id="report-franja-contexto"
+              role="status"
+              className={`rounded-card p-4 text-sm flex items-start gap-3 ${
+                contexto?.esperar ? 'bg-warning/10 border border-warning/40 text-ink' : 'bg-brand-soft border border-brand-500/40 text-ink'
+              }`}
+            >
+              <Clock className="w-5 h-5 shrink-0 text-brand-600" aria-hidden />
+              {contexto ? (
+                <span>{contexto.texto}</span>
+              ) : (
+                <span>
+                  Para saber si el camión ya tenía que pasar,{' '}
+                  <button type="button" onClick={onOpenMiDireccion} className="font-semibold text-brand-600 underline">
+                    cargá tu dirección
+                  </button>
+                  .
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Ubicación */}
           <section aria-labelledby="report-location-title" className={sectionClass}>
@@ -560,7 +606,7 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
 
           <button
             type="submit"
-            aria-disabled={isSubmitting}
+            aria-disabled={isSubmitting || !!contexto?.esperar}
             className="w-full h-12 rounded-control bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-elev-1 transition-colors aria-disabled:opacity-70 aria-disabled:cursor-wait"
           >
             {isSubmitting ? (

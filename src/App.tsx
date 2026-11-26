@@ -31,7 +31,9 @@ import { MiDireccion, resolverDireccion } from './data/zonas';
 import { cargarDireccion, guardarDireccion, borrarDireccion, servicioDeDireccion } from './lib/miDireccion';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { DesktopPanel } from './components/DesktopPanel';
-import { downloadReceipt, downloadSchedule } from './services/downloadService';
+import { downloadReceipt, downloadSchedule, downloadCalendar } from './services/downloadService';
+import { cityClock, nextService } from './data/schedule';
+import { cargarAvisos, guardarAvisos, borrarAvisos, pedirPermisoAvisos, avisoDelSistema } from './lib/avisos';
 import { APP_COLUMN, MAP_SCREEN_HEIGHT } from './lib/layout';
 
 // Leaflet (≈43 kB gzip más su CSS) se carga recién al abrir el mapa: la app arranca en Inicio.
@@ -49,6 +51,7 @@ const INITIAL_PROFILE: UserProfile = {
   neighborhood: 'Barrio Centro',
   address: 'Calle Junín 1200, Corrientes',
   notificationsEnabled: true,
+  reminderMinutes: 30,
   soundEnabled: true,
 };
 const MAX_TOASTS = 2;
@@ -59,7 +62,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('inicio');
 
   // Las pantallas calculan nextService con la hora actual: un re-render periódico hace avanzar "Pasa en…".
-  const [, setClockTick] = useState(0);
+  const [clockTick, setClockTick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setClockTick((t) => t + 1), CLOCK_TICK_MS);
     return () => clearInterval(id);
@@ -109,7 +112,9 @@ export default function App() {
   const clearFilters = () => setFilters(DEFAULT_FILTERS);
 
   const [selectedZone, setSelectedZone] = useState<ZoneLocation>(CORRIENTES_ZONES[0]);
-  const [activeReminders, setActiveReminders] = useState<string[]>(INITIAL_REMINDERS);
+  // Recordatorios y su anticipación quedan guardados en el teléfono.
+  const [avisosGuardados] = useState(cargarAvisos);
+  const [activeReminders, setActiveReminders] = useState<string[]>(avisosGuardados?.zonas ?? INITIAL_REMINDERS);
 
   // Seleccionar una zona que el filtro oculta (voz, notificaciones) limpia el filtro.
   // Decide con el filtro vigente, no con el del render que creó el callback (la voz tarda 1,5 s).
@@ -124,7 +129,13 @@ export default function App() {
   const initialReportSeq = Math.max(...INITIAL_REPORTS.map((r) => Number(r.code.split('-')[2])));
   const reportSeq = useRef(initialReportSeq);
 
-  const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
+  const [profile, setProfile] = useState<UserProfile>({
+    ...INITIAL_PROFILE,
+    reminderMinutes: avisosGuardados?.minutos ?? INITIAL_PROFILE.reminderMinutes,
+  });
+  useEffect(() => {
+    guardarAvisos({ zonas: activeReminders, minutos: profile.reminderMinutes });
+  }, [activeReminders, profile.reminderMinutes]);
 
   // Dirección del vecino: se guarda en el teléfono y al abrir se vuelve a ubicar en su zona.
   const [miDireccion, setMiDireccion] = useState<MiDireccion | null>(null);
@@ -191,13 +202,38 @@ export default function App() {
       });
     } else {
       setActiveReminders((prev) => [...prev, zone.id]);
+      pedirPermisoAvisos();
       addToast({
         type: 'success',
         title: 'Recordatorio activado',
-        message: `Te avisamos 30 minutos antes del horario (${zone.timeWindow}) en ${zone.name}.`,
+        message: `Te avisamos ${profile.reminderMinutes} minutos antes de que pase (${zone.timeWindow}). Para que llegue con la app cerrada, sumalo a tu calendario.`,
       });
     }
   };
+
+  // Recordatorios: con cada tick del reloj se revisa si alguna zona con aviso arranca dentro de la anticipación.
+  // Un aviso por zona y por día; llega a la campana, como toast y, si el vecino dio permiso, como aviso del sistema.
+  const avisados = useRef(new Set<string>());
+  useEffect(() => {
+    if (!profile.notificationsEnabled) return;
+    const hoy = cityClock();
+    for (const id of activeReminders) {
+      const zone = id === miServicio?.id ? miServicio : CORRIENTES_ZONES.find((z) => z.id === id);
+      if (!zone) continue;
+      const service = nextService(zone);
+      const clave = `${id}:${hoy.year}-${hoy.month + 1}-${hoy.date}`;
+      if (service.state !== 'hoy' || service.startsInMin > profile.reminderMinutes || avisados.current.has(clave)) continue;
+      avisados.current.add(clave);
+      const title = 'Sacá la bolsa';
+      const message = `El camión pasa ${zone.timeWindow} por ${zone.address === zone.name ? `la ${zone.name.toLowerCase()}` : zone.address}.`;
+      setNotifications((prev) => [
+        { id: `aviso-${clave}`, title, message, time: 'Ahora', read: false, type: 'schedule_change', zoneId: zone.id },
+        ...prev,
+      ]);
+      addToast({ type: 'info', title, message });
+      avisoDelSistema(title, message);
+    }
+  }, [clockTick, activeReminders, miServicio, profile.reminderMinutes, profile.notificationsEnabled]);
 
   // Descargas (D2): el toast "Generando…" se transforma en el resultado cuando sale el archivo.
   const runDownload = (loadingTitle: string, doneTitle: string, download: () => Promise<string>) => {
@@ -213,6 +249,11 @@ export default function App() {
 
   const handleDownloadSchedule = (zone: ZoneLocation) =>
     runDownload('Generando horario…', 'Horario descargado', () => downloadSchedule(zone));
+
+  const handleAddToCalendar = (zone: ZoneLocation) =>
+    runDownload('Preparando el evento…', 'Abrilo para sumarlo a tu calendario', () =>
+      downloadCalendar(zone, profile.reminderMinutes)
+    );
 
   const handleDownloadReceipt = (report: IncidentReport) =>
     runDownload('Generando comprobante…', 'Comprobante descargado', () => downloadReceipt(report));
@@ -277,6 +318,8 @@ export default function App() {
     setReports(INITIAL_REPORTS);
     setNotifications(INITIAL_NOTIFICATIONS);
     setActiveReminders(INITIAL_REMINDERS);
+    borrarAvisos();
+    avisados.current.clear();
     setFilters(DEFAULT_FILTERS);
     setSelectedZone(CORRIENTES_ZONES[0]);
     setProfile(INITIAL_PROFILE);
@@ -348,6 +391,7 @@ export default function App() {
               }}
               onToggleReminder={handleToggleReminder}
               onExportSchedule={handleDownloadSchedule}
+              onAddToCalendar={handleAddToCalendar}
               isReminderActive={!!miServicio && activeReminders.includes(miServicio.id)}
             />
           )}
@@ -372,6 +416,7 @@ export default function App() {
               miDireccion={miDireccion}
               miServicio={miServicio}
               onOpenMiDireccion={() => setShowMiDireccion(true)}
+              onAddToCalendar={handleAddToCalendar}
             />
           )}
   
@@ -396,6 +441,8 @@ export default function App() {
               profile={profile}
               initialView={reportView}
               initialCategory={reportCategory}
+              miServicio={miServicio}
+              onOpenMiDireccion={() => setShowMiDireccion(true)}
             />
           )}
         </m.div>

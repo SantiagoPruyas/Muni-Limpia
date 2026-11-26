@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   Navigation,
   ChevronRight,
+  CalendarPlus,
 } from 'lucide-react';
 import { ZoneLocation, FilterCategory } from '../types';
 import { categoryMeta } from '../lib/categoryMeta';
@@ -35,6 +36,7 @@ interface SchedulesScreenProps {
   /** Servicio de la cuadra del vecino (franja propia, no la de toda la zona). */
   miServicio: ZoneLocation | null;
   onOpenMiDireccion: () => void;
+  onAddToCalendar: (zone: ZoneLocation) => void;
 }
 
 type DayFilter = 'hoy' | 'todos' | number;
@@ -75,6 +77,7 @@ export const SchedulesScreen: React.FC<SchedulesScreenProps> = ({
   miDireccion,
   miServicio,
   onOpenMiDireccion,
+  onAddToCalendar,
 }) => {
   const [searchFilter, setSearchFilter] = useState('');
   const [selectedDay, setSelectedDay] = useState<DayFilter>('hoy');
@@ -128,6 +131,23 @@ export const SchedulesScreen: React.FC<SchedulesScreenProps> = ({
             {miServicio.frequency} · {nextService(miServicio).label}
           </p>
           <p className="text-xs text-white/80 truncate">{miDireccion.texto}</p>
+          <div className="flex gap-2 mt-1">
+            <button
+              onClick={() => onToggleReminder(miServicio)}
+              aria-pressed={activeReminders.includes(miServicio.id)}
+              className="flex-1 h-11 rounded-control bg-surface-card text-brand-700 text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-brand-soft transition-colors focus-visible:outline-white!"
+            >
+              {activeReminders.includes(miServicio.id) ? <BellRing className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+              {activeReminders.includes(miServicio.id) ? 'Aviso activado' : 'Avisame'}
+            </button>
+            <button
+              onClick={() => onAddToCalendar(miServicio)}
+              className="flex-1 h-11 rounded-control bg-brand-soft text-brand-700 text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-surface-card transition-colors focus-visible:outline-white!"
+            >
+              <CalendarPlus className="w-4 h-4" />
+              A mi calendario
+            </button>
+          </div>
         </section>
       ) : (
         <button
