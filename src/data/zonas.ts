@@ -66,9 +66,12 @@ function enAnillo(lat: number, lng: number, anillo: [number, number][]) {
 export function zonaDe(lat: number, lng: number) {
   const candidatas = ZONAS.filter((z) => z.poligonos.some((a) => enAnillo(lat, lng, a)));
   if (candidatas.length < 2) return candidatas[0];
+  // Solo cuentan los anillos que contienen el punto: en zonas de varios polígonos, uno vecino no la hace "menos profunda".
   const profundidad = (z: Zona) =>
     Math.min(
-      ...z.poligonos.flatMap((a) => a.map((p, i) => distSegmento([lat, lng], a[i === 0 ? a.length - 1 : i - 1], p)))
+      ...z.poligonos
+        .filter((a) => enAnillo(lat, lng, a))
+        .flatMap((a) => a.map((p, i) => distSegmento([lat, lng], a[i === 0 ? a.length - 1 : i - 1], p)))
     );
   return candidatas.reduce((a, b) => (profundidad(b) > profundidad(a) ? b : a));
 }

@@ -172,7 +172,7 @@ export const SchedulesScreen: React.FC<SchedulesScreenProps> = ({
           type="search"
           value={searchFilter}
           onChange={(e) => setSearchFilter(e.target.value)}
-          placeholder="Buscá una zona (ej.: zona 7) o un Punto Verde"
+          placeholder="Buscá una zona o Punto Verde"
           aria-label="Buscar una zona o un Punto Verde"
           className="bg-transparent border-none outline-none w-full text-base text-ink placeholder:text-ink-muted"
         />

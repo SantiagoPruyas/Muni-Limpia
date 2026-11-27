@@ -25,9 +25,17 @@ export async function buscarDireccion(consulta: string, signal?: AbortSignal): P
   const res = await fetch(`${GEOREF}?${params}`, { signal });
   if (!res.ok) throw new Error(`Georef ${res.status}`);
   const { direcciones } = (await res.json()) as { direcciones: GeorefDireccion[] };
-  return direcciones
-    .filter((d) => d.ubicacion.lat != null && d.ubicacion.lon != null)
-    .map((d) => ({ texto: prolijo(d.nomenclatura), lat: d.ubicacion.lat!, lng: d.ubicacion.lon! }));
+  const vistas = new Set<string>();
+  return (
+    direcciones
+      .filter((d) => d.ubicacion.lat != null && d.ubicacion.lon != null)
+      .map((d) => ({ texto: prolijo(d.nomenclatura), lat: d.ubicacion.lat!, lng: d.ubicacion.lon! }))
+      // Georef a veces repite la misma dirección (dos tramos de calle con igual altura): se muestra una vez.
+      .filter((d) => {
+        const clave = `${d.texto}|${d.lat.toFixed(4)}|${d.lng.toFixed(4)}`;
+        return !vistas.has(clave) && !!vistas.add(clave);
+      })
+  );
 }
 
 /** Posición del teléfono. Rechaza con un mensaje para mostrar al vecino. */

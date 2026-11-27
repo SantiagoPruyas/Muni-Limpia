@@ -64,7 +64,7 @@ export const GuiaScreen: React.FC<GuiaScreenProps> = ({
             type="search"
             value={consulta}
             onChange={(e) => setConsulta(e.target.value)}
-            placeholder="Escribí un residuo: pilas, aceite, ramas…"
+            placeholder="Pilas, aceite, ramas…"
             aria-label="Buscar un residuo"
             className="bg-transparent border-none outline-none w-full text-base text-ink placeholder:text-ink-muted"
           />

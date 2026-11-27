@@ -32,6 +32,8 @@
   --color-info: #1d4ed8;
   --color-success: #0d7a2b;
   --color-warning: #b45309;
+  /* Texto de advertencia sobre su fondo suave (bg-warning/10): con warning no llega a 4.5:1 */
+  --color-warning-strong: #92400e;
   --color-danger: #b91c1c;
 
   /* Categorías de residuos */

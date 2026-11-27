@@ -4,6 +4,6 @@ import { IncidentReport } from '../types';
 export const reportStatusBadge: Record<IncidentReport['status'], string> = {
   enviado: 'bg-info/10 text-info',
   en_revision: 'bg-surface-muted text-ink-body',
-  cuadrilla_asignada: 'bg-warning/10 text-warning',
+  cuadrilla_asignada: 'bg-warning/10 text-warning-strong',
   resuelto: 'bg-success/10 text-success',
 };

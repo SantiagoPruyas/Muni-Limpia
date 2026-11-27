@@ -1,0 +1,10 @@
+# Datos crudos (~480 MB), documentos y scripts de datos: no son parte de la app publicada.
+# Con "/" al principio: "data/" sola también excluiría src/data/.
+/data/
+/docs/
+/scripts/
+# La hora de paso medida con GPS es un extra local; la versión publicada estima con el recorrido
+/src/data/pasos-gps.json
+/node_modules/
+/dist/
+.env*

@@ -143,6 +143,9 @@ export default function App() {
   // Cada cambio de dirección (guardar, restablecer) suma uno: así la dirección guardada que se resuelve
   // al abrir no pisa una que el vecino cargó mientras tanto.
   const direccionVersion = useRef(0);
+  // Mientras se resuelve la dirección guardada, los avisos esperan: si no, saldría el de toda la zona
+  // con otra hora y usaría el aviso del día que le corresponde a la cuadra.
+  const [resolviendoDireccion, setResolviendoDireccion] = useState(() => cargarDireccion() !== null);
   useEffect(() => {
     const guardada = cargarDireccion();
     if (!guardada) return;
@@ -151,8 +154,9 @@ export default function App() {
       .then((resuelta) => {
         if (direccionVersion.current === version) setMiDireccion(resuelta);
       })
-      // Sin red para cargar los tramos: queda pedirle la dirección de nuevo.
-      .catch(() => {});
+      // Sin red para cargar los tramos: Inicio vuelve a pedir la dirección.
+      .catch((err) => console.error('No se pudo ubicar la dirección guardada', err))
+      .finally(() => setResolviendoDireccion(false));
   }, []);
   const miServicio = useMemo(() => (miDireccion ? servicioDeDireccion(miDireccion) : null), [miDireccion]);
   // La zona del vecino se muestra con la franja de su cuadra (y su pin en su casa), no con la de toda la zona.
@@ -226,7 +230,7 @@ export default function App() {
   // Un aviso por zona y por día; llega a la campana, como toast y, si el vecino dio permiso, como aviso del sistema.
   const avisados = useRef(new Set<string>());
   useEffect(() => {
-    if (!profile.notificationsEnabled) return;
+    if (!profile.notificationsEnabled || resolviendoDireccion) return;
     for (const id of activeReminders) {
       const zone = id === miServicio?.id ? miServicio : CORRIENTES_ZONES.find((z) => z.id === id);
       if (!zone) continue;
@@ -247,7 +251,7 @@ export default function App() {
       addToast({ type: 'info', title, message });
       avisoDelSistema(title, message);
     }
-  }, [clockTick, activeReminders, miServicio, profile.reminderMinutes, profile.notificationsEnabled]);
+  }, [clockTick, activeReminders, miServicio, resolviendoDireccion, profile.reminderMinutes, profile.notificationsEnabled]);
 
   // Descargas (D2): el toast "Generando…" se transforma en el resultado cuando sale el archivo.
   const runDownload = (loadingTitle: string, doneTitle: string, download: () => Promise<string>) => {

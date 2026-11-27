@@ -122,12 +122,18 @@ export function contextoRecoleccion(zone: ZoneLocation, now = new Date()): { esp
   const start = toMinutes(zone.start);
   const end = toMinutes(zone.end);
   const duration = end > start ? end - start : end + MIN_PER_DAY - start;
-  const terminada = [0, 1].some((daysBack) => {
-    const endedAt = start - daysBack * MIN_PER_DAY + duration;
-    return zone.days.includes((clock.day - daysBack + 7) % 7) && nowMin >= endedAt && nowMin - endedAt < RECLAMO_RECIENTE_MIN;
-  });
-  if (terminada) {
-    return { esperar: false, texto: `La franja de tu cuadra terminó a las ${zone.end}. Si el camión no pasó, contanos.` };
+  const finRelativo = [0, 1]
+    .map((daysBack) => ({ daysBack, endedAt: start - daysBack * MIN_PER_DAY + duration }))
+    .find(({ daysBack, endedAt }) =>
+      zone.days.includes((clock.day - daysBack + 7) % 7) && nowMin >= endedAt && nowMin - endedAt < RECLAMO_RECIENTE_MIN
+    );
+  if (finRelativo) {
+    // Antes de las 00:00 de hoy terminó ayer: de noche se dice "anoche". Si hoy vuelve a pasar, se avisa.
+    const cuando =
+      finRelativo.endedAt >= 0 ? 'hoy' : toMinutes(zone.end) >= 18 * 60 ? 'anoche' : 'ayer';
+    const inicio = cuando === 'hoy' ? `La franja de tu cuadra terminó hoy a las ${zone.end}` : `${cuando === 'anoche' ? 'Anoche' : 'Ayer'} la franja de tu cuadra terminó a las ${zone.end}`;
+    const vuelve = service.state === 'hoy' ? ` Hoy vuelve a pasar ${zone.timeWindow}.` : '';
+    return { esperar: false, texto: `${inicio}. Si el camión no pasó, contanos.${vuelve}` };
   }
   if (service.state === 'hoy') {
     return { esperar: false, texto: `Hoy el camión pasa ${zone.timeWindow}. Si el reclamo es por hoy, esperá a que termine la franja.` };

@@ -141,6 +141,7 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
 
   const elegirCategoria = (id: IncidentReport['category']) => {
     setCategory(id);
+    setPorOtroDia(false);
     if (id === 'falta_recoleccion' && !title.trim()) setTitle('No pasó el camión');
   };
 

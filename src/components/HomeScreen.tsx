@@ -111,7 +111,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </button>
             </>
           ) : (
-            <button onClick={onOpenMiDireccion} className="font-semibold text-brand-600 hover:underline">
+            <button onClick={onOpenMiDireccion} className="px-1 py-1.5 -my-1.5 -ml-1 rounded font-semibold text-brand-600 hover:underline">
               Cargá tu dirección
             </button>
           )}

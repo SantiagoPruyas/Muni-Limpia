@@ -13,3 +13,4 @@ __pycache__/
 
 # Hora de paso medida con GPS (SmartMovePro): extra opcional, no se publica
 src/data/pasos-gps.json
+.vercel

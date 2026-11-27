@@ -16,8 +16,8 @@ export const DesktopPanel: React.FC = () => (
         Datos de demostración de la Municipalidad de Corrientes. Probá:
       </p>
       <ul className="mt-3 pl-5 list-disc marker:text-brand-accent flex flex-col gap-2 text-sm leading-snug">
-        <li>El mapa con el camión en vivo por Junín 1200.</li>
-        <li>Los horarios de tu zona, con recordatorio y descarga.</li>
+        <li>Cargá tu dirección y mirá cuándo pasa el camión por tu cuadra.</li>
+        <li>La guía «¿Dónde va esto?» para saber cómo sacar cada residuo.</li>
         <li>Un reclamo de punta a punta, con su comprobante.</li>
       </ul>
     </div>
