@@ -30,11 +30,9 @@ export async function buscarDireccion(consulta: string, signal?: AbortSignal): P
     direcciones
       .filter((d) => d.ubicacion.lat != null && d.ubicacion.lon != null)
       .map((d) => ({ texto: prolijo(d.nomenclatura), lat: d.ubicacion.lat!, lng: d.ubicacion.lon! }))
-      // Georef a veces repite la misma dirección (dos tramos de calle con igual altura): se muestra una vez.
-      .filter((d) => {
-        const clave = `${d.texto}|${d.lat.toFixed(4)}|${d.lng.toFixed(4)}`;
-        return !vistas.has(clave) && !!vistas.add(clave);
-      })
+      // Georef a veces repite la misma dirección en dos tramos de la calle (a ~100 m): el vecino vería dos
+      // opciones idénticas, así que se muestra una sola, la primera.
+      .filter((d) => !vistas.has(d.texto) && !!vistas.add(d.texto))
   );
 }
 
